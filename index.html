@@ -9,7 +9,7 @@
 :root{color-scheme:light dark;--bg:#eef2f1;--card:#fff;--ink:#14302c;--mut:#5d716d;--line:#cfdad7;--out:#a8323e;--in:#14704f;--acc:#155e63;--on:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1b1a;--card:#182927;--ink:#e5efed;--mut:#9bb0ac;--line:#2e4541;--out:#ff8e97;--in:#6fd8ad;--acc:#7ccbd0;--on:#0f1b1a}}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:440px;padding:16px 16px calc(90px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font-family:Tahoma,sans-serif}
+body{margin:0 auto;max-width:440px;padding:16px 16px calc(140px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font-family:Tahoma,sans-serif}
 button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0;margin-bottom:10px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}
 .out{color:var(--out)}.in{color:var(--in)}.main{background:var(--acc);color:var(--on)}
@@ -21,6 +21,7 @@ button svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;s
 small{display:block;color:var(--mut)}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:85%;max-width:320px}
 dialog::backdrop{background:rgba(0,0,0,.5)}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;margin:0;padding:0;border:0;background:var(--acc);color:var(--on);font-size:34px;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -143,7 +144,10 @@ function render(){
  if(!$('msg'))return;$('msg').textContent='';$('app').textContent='';keep=function(){};
  if(page=='home'){var i=sum(st.items,'income'),o=sum(st.items,'expense');
   card('مانده',i-o);var r=el('div',null,'row');card('درآمد',i,'in',r);card('هزینه',o,'out',r);
-  btn('ثبت هزینه',function(){openForm('expense')},null,'out');btn('ثبت درآمد',function(){openForm('income')},null,'in');
+  var fab=btn('+',function(){
+   var d=el('dialog',null,null,document.body);
+   btn('ثبت هزینه',function(){d.close();openForm('expense')},d,'out');btn('ثبت درآمد',function(){d.close();openForm('income')},d,'in');btn('انصراف',function(){d.close()},d);
+   d.onclose=function(){d.remove()};d.showModal()},null,'fab');fab.setAttribute('aria-label','ثبت مورد جدید');
   el('h4','آخرین موارد');rows(st.items.slice(-5))}
  else if(page=='report')report();else if(page=='settings')settings();
  else if(page=='form'){form(ftype);$('nav').style.display='none';return}
