@@ -19,7 +19,9 @@ button,input,select{font:inherit;color:var(--ink);background:var(--card);border:
 .item button{flex:0 0 40px;width:40px;height:40px;margin:0;padding:8px;font-size:18px;line-height:1}
 button svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 small{display:block;color:var(--mut)}
-.bar{height:10px;border-radius:5px;background:currentColor;margin:4px 0 12px}
+.pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
+.pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
+.row .dot{flex:0 0 14px;height:14px;border-radius:50%}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;border-radius:0;margin:0;padding:14px 2px;font-size:13px}
 nav .on{background:var(--acc);color:var(--on)}
@@ -96,12 +98,15 @@ function report(){
  var s=select(ks.map(function(k){return[k,mname(k)]}),month);s.onchange=function(){month=+s.value;render()};
  var list=st.items.filter(function(x){return key(x)==month}),i=sum(list,'income'),o=sum(list,'expense');
  var r=el('div',null,'row');card('درآمد',i,'in',r);card('هزینه',o,'out',r);card('مانده‌ی ماه',i-o);
- function chart(title,data,c){el('h4',title);if(!data.length)el('small','موردی نیست.');
-  var max=Math.max.apply(null,data.map(function(d){return d[1]}));
-  data.forEach(function(d){el('div',d[0]+': '+sep(d[1]));el('div',null,'bar '+(d[2]||c)).style.width=(d[1]/max*100)+'%'})}
- if(i||o)chart('مقایسه',[['درآمد',i,'in'],['هزینه',o,'out']]);
+ function chart(title,data){el('h4',title);if(!data.length){el('small','موردی نیست.');return}
+  var col=['#2a9d8f','#e76f51','#e9a820','#457b9d','#9b5de5','#d6457a','#6a994e','#8d6e63','#00a6d6','#7f8c8d'];
+  var total=data.reduce(function(t,d){return t+d[1]},0),at=0;
+  var seg=data.map(function(d,n){d[3]=d[2]=='in'?'#2a9d8f':d[2]=='out'?'#e76f51':col[n%col.length];var from=at;at+=d[1]/total*360;return d[3]+' '+from+'deg '+at+'deg'});
+  var pie=el('div',null,'pie');pie.style.background='conic-gradient('+seg.join(',')+')';el('span',sep(total),null,pie);
+  data.forEach(function(d){var r=el('div',null,'row item');el('i',null,'dot',r).style.background=d[3];el('div',d[0],null,r);el('small',sep(Math.round(d[1]/total*100))+'٪',null,r);el('b',sep(d[1]),null,r)})}
+ if(i||o)chart('درآمد و هزینه',[['درآمد',i,'in'],['هزینه',o,'out']]);
  ['expense','income'].forEach(function(t){var g={};list.forEach(function(x){if(x.type==t)g[x.cat]=(g[x.cat]||0)+x.amount});
-  chart(t=='income'?'درآمد به تفکیک دسته':'هزینه به تفکیک دسته',Object.keys(g).map(function(k){return[k,g[k]]}).sort(function(a,b){return b[1]-a[1]}),t=='income'?'in':'out')});
+  chart(t=='income'?'درآمد به تفکیک دسته':'هزینه به تفکیک دسته',Object.keys(g).map(function(k){return[k,g[k]]}).sort(function(a,b){return b[1]-a[1]}))});
 }
 function settings(){
  el('h3','دسته‌بندی‌ها');
