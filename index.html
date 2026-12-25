@@ -27,6 +27,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5)}
 .ov[hidden]{display:none}
 .menu{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(136px + env(safe-area-inset-bottom));width:200px}
+.row .chip{flex:0 0 auto;width:auto;padding:6px 8px;font-size:12px;margin:0}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -69,7 +70,17 @@ function openForm(type,x){if(page!='form'){back=page;history.pushState({f:1},'')
 function closeForm(done){form.after=done||'';history.back()}
 onpopstate=function(){if(page!='form')return;page=back;edit=null;render();$('msg').textContent=form.after||'';form.after=''};
 function sum(list,t){return list.reduce(function(a,x){return a+(x.type==t?x.amount:0)},0)}
-function card(label,v,c,p){var d=el('div',label,'card',p);el('b',sep(v),c,d)}
+function card(label,v,c,p){var d=el('div',label,'card',p);el('b',sep(v),c,d);return d}
+var flt='all';
+function tap(d,type){d.setAttribute('role','button');d.tabIndex=0;d.style.cursor='pointer';d.onclick=function(){flt=type;if(page=='report')render();else go('report')}}
+function homeCharts(){
+ var now=today()[0]*100+today()[1],list=st.items.filter(function(x){return key(x)==now}),i=sum(list,'income'),o=sum(list,'expense');
+ el('h3','نمودار '+mname(now));
+ chart('مانده و پرداختی',[['مانده',Math.max(i-o,0),'in'],['پرداختی',o,'out']].filter(function(d){return d[1]>0}));
+ if(o>i)el('small','پرداختی این ماه '+sep(o-i)+' بیشتر از دریافتی است.');
+ ['expense','income'].forEach(function(t){var g={};list.forEach(function(x){if(x.type==t)g[x.cat]=(g[x.cat]||0)+x.amount});
+  chart(t=='income'?'دریافتی به تفکیک دسته':'پرداختی به تفکیک دسته',Object.keys(g).map(function(k){return[k,g[k]]}).sort(function(a,b){return b[1]-a[1]}))});
+}
 function rows(list){
  if(!list.length)el('small','هنوز چیزی ثبت نشده.');
  list.slice().reverse().sort(function(a,b){return en(b.date).localeCompare(en(a.date))}).forEach(function(x){
@@ -108,24 +119,28 @@ function form(type){
 function report(){
  var now=today()[0]*100+today()[1];if(!month)month=now;
  function shift(n){var y=Math.floor(month/100),m=month%100+n;if(m<1){m=12;y--}if(m>12){m=1;y++}month=y*100+m;render()}
- el('h3','گزارش ماهانه');
+ var top=el('div',null,'row');el('h3','گزارش ماهانه',null,top);
+ [['all','همه'],['income','دریافتی'],['expense','پرداختی']].forEach(function(v){btn(v[1],function(){flt=v[0];render()},top,flt==v[0]?'main chip':'chip')});
  var nv=el('div',null,'row');btn('▶ ماه قبل',function(){shift(-1)},nv);el('b',mname(month),null,nv).style.textAlign='center';btn('ماه بعد ◀',function(){shift(1)},nv);
  if(month!=now)btn('برگشت به ماه جاری',function(){month=now;render()});
  var list=st.items.filter(function(x){return key(x)==month}),i=sum(list,'income'),o=sum(list,'expense');
- var r=el('div',null,'row');card('دریافتی',i,'in',r);card('پرداختی',o,'out',r);card('مانده‌ی ماه',i-o);
- if(i||o){chart('مانده و پرداختی',[['مانده',Math.max(i-o,0),'in'],['پرداختی',o,'out']].filter(function(d){return d[1]>0}));
-  if(o>i)el('small','پرداختی‌ی این ماه '+sep(o-i)+' بیشتر از دریافتی است.')}
- ['expense','income'].forEach(function(t){var g={};list.forEach(function(x){if(x.type==t)g[x.cat]=(g[x.cat]||0)+x.amount});
-  chart(t=='income'?'دریافتی به تفکیک دسته':'پرداختی به تفکیک دسته',Object.keys(g).map(function(k){return[k,g[k]]}).sort(function(a,b){return b[1]-a[1]}))});
+ var r=el('div',null,'row');
+ if(flt!='expense')tap(card('دریافتی',i,'in',r),'income');if(flt!='income')tap(card('پرداختی',o,'out',r),'expense');
+ if(flt=='all')card('مانده‌ی ماه',i-o);
+ rows(list.filter(function(x){return flt=='all'||x.type==flt}));
 }
- function chart(title,data,f){f=f||sep;el('h4',title);if(!data.length){el('small','موردی نیست.');return}
+function chart(title,data,f){f=f||sep;el('h4',title);if(!data.length){el('small','موردی نیست.');return}
   var col=['#2a9d8f','#e76f51','#e9a820','#457b9d','#9b5de5','#d6457a','#6a994e','#8d6e63','#00a6d6','#7f8c8d'];
   var total=data.reduce(function(t,d){return t+d[1]},0),at=0;
   var seg=data.map(function(d,n){d[3]=d[2]=='in'?'#2a9d8f':d[2]=='out'?'#e76f51':col[n%col.length];var from=at;at+=d[1]/total*360;return d[3]+' '+from+'deg '+at+'deg'});
   var pie=el('div',null,'pie');pie.style.background='conic-gradient('+seg.join(',')+')';el('span',f(total),null,pie);
   data.forEach(function(d){var r=el('div',null,'row item');el('i',null,'dot',r).style.background=d[3];el('div',d[0],null,r);el('small',sep(Math.round(d[1]/total*100))+'٪',null,r);el('b',f(d[1]),null,r)})}
 function settings(){
- el('h3','دسته‌بندی‌ها');
+ el('h3','تنظیمات');
+ btn('🗂 دسته‌بندی‌ها',function(){go('cats')});btn('💾 پشتیبان‌گیری',function(){go('backup')});
+}
+function catsPage(){
+ btn('بازگشت',function(){go('settings')});el('h3','دسته‌بندی‌ها');
  var s=select([['expense','دسته‌های پرداختی'],['income','دسته‌های دریافتی']],ctype);s.hidden=sec=='time';s.onchange=function(){ctype=s.value;render()};
  var t=sec=='time'?'time':ctype;
  st.cats[t].forEach(function(name){
@@ -135,7 +150,9 @@ function settings(){
    st.cats[t][st.cats[t].indexOf(name)]=v;st.items.forEach(function(x){if(x.type==t&&x.cat==name)x.cat=v});if(t=='time'){st.times.forEach(function(x){if(x.cat==name)x.cat=v});if(st.run&&st.run.cat==name)st.run.cat=v}save();render();$('msg').textContent='نام عوض شد ✓'},r),'ذخیره نام','<path d="M5 12l5 5 9-10"/>');
   confirmBtn('دسته‌ی «'+name+'» حذف شود؟','حذف',function(){st.cats[t].splice(st.cats[t].indexOf(name),1)},r)});
  el('small','با حذف دسته، موارد ثبت‌شده‌ی قبلی پاک نمی‌شوند.');
- el('h3','پشتیبان‌گیری');
+}
+function backupPage(){
+ btn('بازگشت',function(){go('settings')});el('h3','پشتیبان‌گیری');
  btn('گرفتن پشتیبان',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(st)],{type:'application/json'}));a.download='expense-backup.json';document.body.appendChild(a);a.click();a.remove()});
  var f=el('input');f.type='file';f.accept='.json,application/json';f.hidden=true;
  btn('بازگردانی پشتیبان',function(){f.click()});
@@ -169,6 +186,8 @@ function timeHome(){
   btn('▶ شروع کرنومتر',function(){if(!s.value)return;st.run={cat:s.value,start:Date.now()};save();render()},null,'main')}
  var today_=st.times.filter(function(x){return day0(x.ts)==day0(Date.now())});
  el('h4','امروز: '+dur(today_.reduce(function(a,x){return a+x.min},0)));timeRows(today_);
+ var g={};today_.forEach(function(x){g[x.cat]=(g[x.cat]||0)+x.min});
+ chart('امروز به تفکیک دسته',Object.keys(g).map(function(k){return[k,g[k]]}),dur);
  var f=btn('+',function(){openForm('time')},null,'fab');f.setAttribute('aria-label','ثبت دستی زمان');
 }
 function timeForm(){
@@ -200,8 +219,7 @@ function timeReport(){
  else if(per=='week'){from=now-((new Date(now).getDay()+1)%7)*DAY+off*7*DAY;to=from+6*DAY;title=jdate(from)+' تا '+jdate(to);test=function(x){var d=day0(x.ts);return d>=from&&d<=to}}
  else{var y=Math.floor(mk(now)/100),mo=mk(now)%100-1+off;y+=Math.floor(mo/12);var k=y*100+((mo%12)+12)%12+1;title=mname(k);test=function(x){return mk(x.ts)==k}}
  var nv=el('div',null,'row');btn('▶ قبل',function(){off--;render()},nv);el('small',title,null,nv).style.textAlign='center';btn('بعد ◀',function(){off++;render()},nv);
- var g={};st.times.filter(test).forEach(function(x){g[x.cat]=(g[x.cat]||0)+x.min});
- chart('زمان به تفکیک دسته',Object.keys(g).map(function(k){return[k,g[k]]}).sort(function(a,b){return b[1]-a[1]}),dur);
+ var l=st.times.filter(test);el('h4','مجموع: '+dur(l.reduce(function(a,x){return a+x.min},0)));timeRows(l);
 }
 function render(){
  if(!$('msg'))return;$('msg').textContent='';$('app').textContent='';keep=function(){};
@@ -209,19 +227,19 @@ function render(){
  if(page!='form'){var sw=el('div',null,'row');[['money','💰 مالی'],['time','⏱ زمان']].forEach(function(v){btn(v[1],function(){sec=v[0];off=0;go('home')},sw,sec==v[0]?'main':'')})}
  if(sec=='time'&&page=='home')timeHome();else if(sec=='time'&&page=='report')timeReport();
  else if(page=='home'){var i=sum(st.items,'income'),o=sum(st.items,'expense');
-  card('مانده',i-o);var r=el('div',null,'row');card('دریافتی',i,'in',r);card('پرداختی',o,'out',r);
+  card('مانده',i-o);var r=el('div',null,'row');tap(card('دریافتی',i,'in',r),'income');tap(card('پرداختی',o,'out',r),'expense');
   var ov=el('div',null,'ov');ov.hidden=true;
   var menu=el('div',null,'menu',ov);
-  btn('ثبت پرداختی',function(){openForm('expense')},menu,'out');btn('ثبت دریافتی',function(){openForm('income')},menu,'in');
+  btn('پرداختی',function(){openForm('expense')},menu,'out');btn('دریافتی',function(){openForm('income')},menu,'in');
   var fab=btn('+',function(){toggle(ov.hidden)},null,'fab');
   function toggle(open){ov.hidden=!open;fab.classList.toggle('open',open);fab.setAttribute('aria-expanded',open);fab.setAttribute('aria-label',open?'بستن':'ثبت مورد جدید')}
   ov.onclick=function(e){if(e.target===ov)toggle(false)};toggle(false);
-  el('h4','آخرین موارد');rows(st.items.slice(-5))}
- else if(page=='report')report();else if(page=='settings')settings();
+  el('h4','آخرین موارد');rows(st.items.slice(-5));homeCharts()}
+ else if(page=='report')report();else if(page=='settings')settings();else if(page=='cats')catsPage();else if(page=='backup')backupPage();
  else if(page=='form'){if(ftype=='time')timeForm();else form(ftype);$('nav').style.display='none';return}
  else{btn(page=='income'?'➕ ثبت دریافتی جدید':'➕ ثبت پرداختی جدید',function(){openForm(page)},null,'main');el('h4',page=='income'?'دریافتی‌ها':'پرداختی‌ها');rows(st.items.filter(function(x){return x.type==page}))}
  $('nav').style.display='';$('nav').textContent='';
- [['home','خانه'],['expense','پرداختی'],['income','دریافتی'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')}).forEach(function(p){btn(p[1],function(){go(p[0])},$('nav'),page==p[0]?'on':'')});
+ [['home','خانه'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')}).forEach(function(p){btn(p[1],function(){go(p[0])},$('nav'),page==p[0]?'on':'')});
 }
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
