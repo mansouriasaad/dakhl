@@ -28,6 +28,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .ov[hidden]{display:none}
 .menu{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(136px + env(safe-area-inset-bottom));width:200px}
 .row .chip{flex:0 0 auto;width:auto;padding:6px 8px;font-size:12px;margin:0}
+.clock{font-size:34px;font-weight:bold;direction:ltr;margin-bottom:8px}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -68,7 +69,7 @@ function confirmBtn(question,label,fn,p){var b=btn('',function(){
 var keep=function(){},back='home',ftype='expense';
 function openForm(type,x){if(page!='form'){back=page;history.pushState({f:1},'')}ftype=type;edit=x||null;form.draft=null;page='form';$('msg').textContent='';render();scrollTo(0,0)}
 function closeForm(done){form.after=done||'';history.back()}
-onpopstate=function(){if(page!='form')return;page=back;edit=null;render();$('msg').textContent=form.after||'';form.after=''};
+onpopstate=function(){timeForm.pre=null;if(page!='form')return;page=back;edit=null;render();$('msg').textContent=form.after||'';form.after=''};
 function sum(list,t){return list.reduce(function(a,x){return a+(x.type==t?x.amount:0)},0)}
 function card(label,v,c,p){var d=el('div',label,'card',p);el('b',sep(v),c,d);return d}
 var flt='all';
@@ -185,39 +186,56 @@ function newId(){return Date.now()+'_'+Math.random().toString(36).slice(2)}
 function timeRows(list){
  if(!list.length)el('small','زمانی ثبت نشده.');
  list.slice().sort(function(a,b){return b.ts-a.ts}).forEach(function(x){
-  var r=el('div',null,'row item'),d=el('div',x.cat,null,r);el('small',jdate(x.ts)+(x.note?'، '+x.note:''),null,d);el('b',dur(x.min),null,r);
+  var r=el('div',null,'row item'),d=el('div',x.cat,null,r);el('small',jdate(x.ts)+(x.t?'، از '+faTime(x.ts)+' تا '+faTime(x.ts+x.min*6e4):'')+(x.note?'، '+x.note:''),null,d);el('b',dur(x.min),null,r);
   ico(btn('',function(){openForm('time',x)},r),'ویرایش','<path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/>');
   confirmBtn('این زمان حذف شود؟','حذف',function(){st.times=st.times.filter(function(y){return y!==x})},r)})}
 function timeHome(){
- var run=st.run;
- if(run){var c=el('div','در حال ثبت: '+run.cat,'card'),b=el('b','',null,c);
-  var tick=function(){b.textContent=dur(Math.floor((Date.now()-run.start)/6e4))};tick();clearInterval(timeHome.t);timeHome.t=setInterval(tick,15000);
-  btn('⏹ پایان و ذخیره',function(){st.times.push({id:newId(),cat:run.cat,ts:run.start,min:Math.max(1,Math.round((Date.now()-run.start)/6e4)),note:''});delete st.run;save();render()},null,'main');
-  btn('لغو بدون ذخیره',function(){delete st.run;save();render()})}
- else{var s=select(st.cats.time.map(function(n){return[n,n]}),st.cats.time[0]);
-  btn('▶ شروع کرنومتر',function(){if(!s.value)return;st.run={cat:s.value,start:Date.now()};save();render()},null,'main')}
+ var run=st.run;clearInterval(timeHome.t);
+ btn('📝 ثبت فعالیت',function(){openForm('time')},null,'main');
+ var box=el('div',null,'card');
+ if(!run)btn('▶ شروع کرنومتر',function(){st.run={start:Date.now()};save();render()},box,'main');
+ else if(!run.end)btn('⏹ توقف',function(){run.end=Date.now();save();render();saveRun()},box,'out');
+ else btn('💾 ذخیره‌ی فعالیت',saveRun,box,'main');
+ var clock=el('div','','clock',box);
+ function two(n){return n.toLocaleString('fa-IR',{minimumIntegerDigits:2})}
+ function tick(){var t=run?Math.floor(((run.end||Date.now())-run.start)/1000):0;clock.textContent=two(Math.floor(t/3600))+':'+two(Math.floor(t/60)%60)+':'+two(t%60)}
+ tick();if(run&&!run.end)timeHome.t=setInterval(tick,500);
+ if(run)btn('لغو بدون ذخیره',function(){delete st.run;save();render()},box);
  var today_=st.times.filter(function(x){return day0(x.ts)==day0(Date.now())});
  el('h4','امروز: '+dur(today_.reduce(function(a,x){return a+x.min},0)));timeRows(today_);
  var g={};today_.forEach(function(x){g[x.cat]=(g[x.cat]||0)+x.min});
  chart('امروز به تفکیک دسته',Object.keys(g).map(function(k){return[k,g[k]]}),dur);
  var f=btn('+',function(){openForm('time')},null,'fab');f.setAttribute('aria-label','ثبت دستی زمان');
 }
+function hm(ts){var d=new Date(ts);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function faTime(ts){return new Date(ts).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}
+function saveRun(){timeForm.pre=st.run;openForm('time')}
 function timeForm(){
- var x=edit;el('h3',x?'ویرایش زمان':'ثبت دستی زمان');
+ var x=edit,pre=!x&&timeForm.pre;el('h3',x?'ویرایش فعالیت':'ثبت فعالیت');
+ var base=x?x.ts:pre?pre.start:Date.now(),cur=day0(base);
  var days=[];for(var i=0;i<60;i++){var t=day0(Date.now())-i*DAY;days.push([t,(i==0?'امروز، ':i==1?'دیروز، ':'')+jdate(t)])}
- var cur=x?day0(x.ts):day0(Date.now());if(!days.some(function(d){return d[0]==cur}))days.push([cur,jdate(cur)]);
+ if(!days.some(function(d){return d[0]==cur}))days.push([cur,jdate(cur)]);
  var d=select(days,cur);
  var c=select(st.cats.time.concat(x&&st.cats.time.indexOf(x.cat)<0?[x.cat]:[]).map(function(n){return[n,n]}).concat([['__new','➕ دسته‌ی جدید']]),x?x.cat:st.cats.time[0]||'__new');
  var nc=el('input');nc.placeholder='نام دسته‌ی جدید';function tg(){nc.style.display=c.value=='__new'?'':'none'}c.onchange=tg;tg();
- var r=el('div',null,'row'),h=el('input',null,null,r),m=el('input',null,null,r);h.placeholder='ساعت';m.placeholder='دقیقه';h.inputMode=m.inputMode='numeric';
- if(x){h.value=Math.floor(x.min/60);m.value=x.min%60}
+ var r=el('div',null,'row'),l1=el('label','شروع',null,r),a=el('input',null,null,l1),l2=el('label','پایان',null,r),b=el('input',null,null,l2);
+ a.type=b.type='time';
+ if(x&&x.t){a.value=hm(x.ts);b.value=hm(x.ts+x.min*6e4)}else if(pre){a.value=hm(pre.start);b.value=hm(pre.end)}
  var n=el('input');n.placeholder='توضیح (اختیاری)';n.value=x?x.note:'';
  btn('ذخیره',function(){
-  var min=Number(num(h.value))*60+Number(num(m.value)),cat=c.value=='__new'?nc.value.trim():c.value;
-  if(!min||min>1440||!cat){$('msg').textContent=!cat?'نام دسته را بنویس.':'مدت باید بین ۱ دقیقه و ۲۴ ساعت باشد.';return}
-  if(st.cats.time.indexOf(cat)<0&&c.value=='__new')st.cats.time.push(cat);
-  var o={cat:cat,ts:x&&day0(x.ts)==+d.value?x.ts:+d.value,min:min,note:n.value.trim()};
+  var cat=c.value=='__new'?nc.value.trim():c.value,o={cat:cat,note:n.value.trim()};
+  if(!cat){$('msg').textContent='نام دسته را بنویس.';return}
+  if(a.value&&b.value){
+   var p=a.value.split(':'),q=b.value.split(':'),min=(q[0]*60+ +q[1])-(p[0]*60+ +p[1]);
+   if(min<0)min+=1440;
+   if(!min&&pre)min=1;
+   if(!min){$('msg').textContent='شروع و پایان نباید یکی باشند.';return}
+   var st_=new Date(+d.value);st_.setHours(+p[0],+p[1],0,0);o.ts=st_.getTime();o.min=min;o.t=1;
+  }else if(x&&!x.t&&!a.value&&!b.value){o.ts=day0(x.ts)==+d.value?x.ts:+d.value}
+  else{$('msg').textContent='زمان شروع و پایان را وارد کن.';return}
+  if(c.value=='__new'&&st.cats.time.indexOf(cat)<0)st.cats.time.push(cat);
   if(x)Object.assign(x,o);else{o.id=newId();st.times.push(o)}
+  if(pre)delete st.run;
   save();closeForm('ثبت شد ✓')},null,'main');
  btn('انصراف',function(){closeForm()});
 }
@@ -256,6 +274,11 @@ function render(){
  $('nav').style.display='';$('nav').textContent='';
  [['home','خانه'],['expense','پرداختی'],['income','دریافتی'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')}).forEach(function(p){btn(p[1],function(){go(p[0])},$('nav'),page==p[0]?'on':'')});
 }
+var sx=null,sy=0;
+addEventListener('touchstart',function(e){sx=null;if(page=='form'||e.touches.length>1||(e.target.closest&&e.target.closest('input,select,dialog,.ov')))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',function(e){if(sx===null)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;
+ if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy))return;
+ sec=sec=='money'?'time':'money';off=0;go(page=='expense'||page=='income'?'home':page)},{passive:true});
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
