@@ -57,6 +57,9 @@ body{touch-action:pan-y;overflow-x:hidden}
 .slot button{flex:0 0 36px;width:36px;height:36px;margin:0;padding:7px}
 .done .what{text-decoration:line-through;opacity:.55}
 .sheet .free{border:1px dashed var(--line);color:var(--mut);background:none;margin:8px 0;font-size:13px}
+.slot button.when{flex:0 0 52px;width:52px;height:auto;padding:2px;background:none;border:0;border-inline-end:3px solid var(--acc);border-radius:0}
+.slot .act{margin:0;padding:8px}
+.slot{gap:6px}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -315,21 +318,59 @@ function taskRows(list){
 function faHM(v){return v.replace(/\d/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'[c]})}
 function mins(v,end){var p=v.split(':'),m=p[0]*60+ +p[1];return end&&!m?1440:m}
 function addAt(from,to){timeForm.slot=[from||'',to||''];openForm('task')}
-function sheet(list){
- var box=el('div',null,'sheet'),last=null,lastText='';
- list.filter(function(x){return x.time}).sort(function(a,b){return mins(a.time)-mins(b.time)}).forEach(function(x){
-  var a=mins(x.time),z=x.to?mins(x.to,true):a;
-  if(last!==null&&a>last){var from=lastText;btn('➕ آزاد، '+faHM(from)+' تا '+faHM(x.time),function(){addAt(from,x.time)},box,'free')}
-  var r=el('div',null,'slot'+(x.done?' done':''),box);
-  var t=el('div',null,'when',r);el('b',faHM(x.time),null,t);if(x.to)el('small',faHM(x.to),null,t);
-  var c=el('input',null,'tick',r);c.type='checkbox';c.checked=!!x.done;c.setAttribute('aria-label','انجام شد');c.onchange=function(){x.done=c.checked?day0(Date.now()):0;save();render()};
-  var d=el('div',(x.imp?'❗ ':'')+x.title,'what',r);if(last!==null&&a<last)el('small','با بازه‌ی قبلی تداخل دارد',null,d);
-  ico(btn('',function(){openForm('task',x)},r),'ویرایش','<path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/>');
-  confirmBtn('این کار حذف شود؟','حذف',function(){st.tasks=st.tasks.filter(function(y){return y!==x})},r);
-  if(last===null||z>=last){last=z;lastText=x.to||x.time}
- });
- if(last!==null&&last<1440){var next=lastText;btn('⏭ فعالیت بعدی، از '+faHM(next),function(){addAt(next)},box,'main')}
- var other=list.filter(function(x){return !x.time});if(other.length){el('h4','بدون ساعت');taskRows(other)}
+var GRID=[0,450,780,840,900,960,1020,1080,1140,1200,1260,1320,1380,1440],drafts={},editing={};
+function clock_(m){m%=1440;return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}
+function span(x){var a=mins(x.time);return [a,x.to?mins(x.to,true):Math.min(a+60,1440)]}
+function sheet(list,day){
+ var box=el('div',null,'sheet'),rows_=list.filter(function(x){return x.time}).map(function(x){var p=span(x);return {a:p[0],z:p[1],x:x}});
+ var busy_=rows_.slice().sort(function(p,q){return p.a-q.a});
+ for(var i=0;i<GRID.length-1;i++){var at=GRID[i],end=GRID[i+1];
+  busy_.forEach(function(b){if(b.z<=at||b.a>=end)return;if(b.a>at)rows_.push({a:at,z:b.a});at=b.z});
+  if(at<end)rows_.push({a:at,z:end})}
+ rows_.sort(function(p,q){return p.a-q.a||p.z-q.z});
+ var last=0;rows_.forEach(function(w){slotRow(box,day,w,w.x&&w.x.title&&w.a<last);if(w.x&&w.x.title)last=Math.max(last,w.z)});
+}
+function slotRow(box,day,w,clash){
+ var x=w.x,filled=!!(x&&x.title),key=x?x.id:day+'_'+w.a,open=!filled||editing[key];
+ var r=el('div',null,'slot'+(filled&&x.done?' done':''),box);
+ var t=btn('',function(){timeDialog(day,w)},r,'when');el('b',faHM(clock_(w.a)),null,t);el('small',faHM(clock_(w.z)),null,t);t.setAttribute('aria-label','تغییر ساعت');
+ if(filled){var c=el('input',null,'tick',r);c.type='checkbox';c.checked=!!x.done;c.setAttribute('aria-label','انجام شد');c.onchange=function(){x.done=c.checked?day0(Date.now()):0;save();render()}}
+ var mid=el('div',null,'what',r),inp=null;
+ if(open){inp=el('input',null,'act',mid);inp.placeholder='افزودن فعالیت';inp.value=key in drafts?drafts[key]:filled?x.title:'';
+  inp.oninput=function(){drafts[key]=inp.value};inp.onkeydown=function(e){if(e.key=='Enter')ok()}}
+ else el('span',(x.imp?'❗ ':'')+x.title,null,mid);
+ if(clash)el('small','⚠️ با بازه‌ی قبلی تداخل دارد','out',mid);
+ function ok(){var v=inp.value.trim();if(!v){$('msg').textContent='نام فعالیت را بنویس.';inp.focus();return}
+  if(x)x.title=v;else st.tasks.push({id:newId(),title:v,time:clock_(w.a),to:clock_(w.z),imp:false,done:0,day:day});
+  delete drafts[key];delete editing[key];save();render();
+  var n=[].filter.call(document.querySelectorAll('#app .act'),function(e){return !e.value&&+e.parentNode.parentNode.dataset.a>=w.z})[0];if(!filled&&n)n.focus()}
+ r.dataset&&(r.dataset.a=w.a);
+ if(open)ico(btn('',ok,r,'main'),'ثبت','<path d="M5 12l5 5 9-10"/>');
+ else ico(btn('',function(){editing[key]=1;render()},r),'ویرایش','<path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/>');
+ if(x)confirmBtn(filled?'این فعالیت حذف شود؟':'این ردیف به حالت اول برگردد؟','حذف',function(){st.tasks=st.tasks.filter(function(y){return y!==x});delete drafts[key];delete editing[key]},r);
+}
+function timeDialog(day,w){
+ var x=w.x,d=el('dialog',null,null,document.body);el('p','ساعت فعالیت',null,d);
+ var r=el('div',null,'row',d),l1=el('label','از',null,r),a=el('input',null,null,l1),l2=el('label','تا',null,r),z=el('input',null,null,l2);
+ a.type=z.type='time';a.value=clock_(w.a);z.value=clock_(w.z);
+ var imp=null,rp=null;
+ if(x&&x.title){var l=el('label',null,'row',d);imp=el('input',null,'tick',l);imp.type='checkbox';imp.checked=!!x.imp;el('span','مهمه (اگه انجام نشد بمونه)',null,l);
+  if(!x.rid){el('small','تکرار',null,d);rp=select([['','فقط همین روز'],['daily',REP.daily],['work',REP.work]],'',d)}}
+ var warn=el('p','','out',d),sure='',r2=el('div',null,'row',d);
+ btn('ذخیره',function(){
+  if(!a.value||!z.value||mins(z.value,true)<=mins(a.value)){warn.textContent='ساعت پایان باید بعد از شروع باشد.';return}
+  var p=mins(a.value),q=mins(z.value,true);
+  function hits(y){if(y===x||y.day!=day||y.rem||!y.time)return false;var s_=span(y);return s_[0]<q&&s_[1]>p}
+  var other=st.tasks.filter(function(y){return y.title&&hits(y)}),sig=p+'-'+q;
+  if(other.length&&sure!=sig){sure=sig;warn.textContent='⚠️ تداخل با «'+other.map(function(y){return y.title}).join('، ')+'». برای ثبت، دوباره «ذخیره» را بزن.';return}
+  st.tasks=st.tasks.filter(function(y){return y.title||!hits(y)});
+  if(!x){var k=day+'_'+w.a,v=(drafts[k]||'').trim();delete drafts[k];x={id:newId(),title:v,imp:false,done:0,day:day};st.tasks.push(x)}
+  x.time=a.value;x.to=z.value;
+  if(imp)x.imp=imp.checked;
+  if(rp&&rp.value){var rt={id:'r'+newId(),title:x.title,time:x.time,to:x.to,imp:x.imp,rep:rp.value,from:x.day,made:{}};rt.made[x.day]=1;x.rid=rt.id;st.routines.push(rt)}
+  d.close();save();render()},r2,'main');
+ btn('انصراف',function(){d.close()},r2);
+ d.onclose=function(){d.remove()};d.showModal();
 }
 function byTime(a,b){return (a.done?1:0)-(b.done?1:0)||(a.time||'99').localeCompare(b.time||'99')}
 if(!st.routines)st.routines=[];
@@ -354,9 +395,9 @@ function planHome(){
  var day=day0(Date.now()+pday*DAY);fill(day);
  el('h3',pday==0?'برنامه‌ی امروز':pday==1?'برنامه‌ی فردا':pday==-1?'برنامه‌ی دیروز':'برنامه‌ی روز');
  var nv=el('div',null,'row');btn('▶ قبل',function(){pday--;render()},nv);el('small',jdate(day),null,nv).style.textAlign='center';btn('بعد ◀',function(){pday++;render()},nv);
- btn('➕ افزودن به برنامه',function(){addAt()},null,'main');
  var l=st.tasks.filter(function(x){return !x.rem&&x.day==day}).sort(byTime);
- if(!l.length)el('small','برگه‌ی این روز خالیه. اولین بازه رو اضافه کن.');else sheet(l);
+ sheet(l,day);
+ var other=l.filter(function(x){return !x.time&&x.title});if(other.length){el('h4','بدون ساعت');taskRows(other)}
 }
 function todoPage(){
  el('h3','کارهای مهم');btn('➕ کار مهم جدید',function(){timeForm.rem=true;openForm('task')},null,'main');
@@ -414,7 +455,7 @@ function render(){
 }
 drag=null;busy=false;var app=$('app');
 addEventListener('touchstart',function(e){if(drag&&drag.on)return;
- drag=null;if(busy||page=='form'||e.touches.length>1||(e.target.closest&&e.target.closest('input,select,dialog,.ov,nav')))return;
+ drag=null;if(busy||page=='form'||e.touches.length>1||e.target===document.activeElement||(e.target.closest&&e.target.closest('select,dialog,.ov,nav,input[type=checkbox]')))return;
  drag={x:e.touches[0].clientX,y:e.touches[0].clientY,on:false,dx:0,t:Date.now()};
  var t=e.target;function end(ev){t.removeEventListener('touchmove',move);t.removeEventListener('touchend',end);t.removeEventListener('touchcancel',end);finish(ev)}
  t.addEventListener('touchmove',move,{passive:true});t.addEventListener('touchend',end);t.addEventListener('touchcancel',end)},{passive:true});
