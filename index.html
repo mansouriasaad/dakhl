@@ -455,7 +455,7 @@ function render(){
 }
 drag=null;busy=false;var app=$('app');
 addEventListener('touchstart',function(e){if(drag&&drag.on)return;
- drag=null;if(busy||page=='form'||e.touches.length>1||e.target===document.activeElement||(e.target.closest&&e.target.closest('select,dialog,.ov,nav,input[type=checkbox]')))return;
+ drag=null;if(busy||page=='form'||e.touches.length>1||(e.target.tagName=='INPUT'&&e.target===document.activeElement)||(e.target.closest&&e.target.closest('select,dialog,.ov,nav,input[type=checkbox]')))return;
  drag={x:e.touches[0].clientX,y:e.touches[0].clientY,on:false,dx:0,t:Date.now()};
  var t=e.target;function end(ev){t.removeEventListener('touchmove',move);t.removeEventListener('touchend',end);t.removeEventListener('touchcancel',end);finish(ev)}
  t.addEventListener('touchmove',move,{passive:true});t.addEventListener('touchend',end);t.addEventListener('touchcancel',end)},{passive:true});
