@@ -37,18 +37,19 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .keys button:active{transform:translateY(3px);box-shadow:none}.keys button:disabled{opacity:.4}
 .laps{white-space:pre;direction:ltr;text-align:center;margin-bottom:10px}
 body{touch-action:pan-y;overflow-x:hidden}
+#wrap{overflow:clip;margin:0 -16px;padding:0 16px}
 .ghost{position:fixed;z-index:5;pointer-events:none}
 .dragging .fab,.dragging .ov{display:none}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{z-index:10;position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;border-radius:0;margin:0;padding:14px 2px;font-size:13px}
 nav .on{background:var(--acc);color:var(--on)}
 </style>
 </head>
 <body>
-<main id="app"></main>
+<div id="wrap"><main id="app"></main></div>
 <p id="msg" class="out" aria-live="polite"></p>
 <nav id="nav"></nav>
 <script>
