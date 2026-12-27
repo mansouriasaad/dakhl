@@ -38,6 +38,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .laps{white-space:pre;direction:ltr;text-align:center;margin-bottom:10px}
 body{touch-action:pan-y;overflow-x:hidden}
 #wrap{overflow:clip;margin:0 -16px;padding:0 16px}
+#app,.ghost{display:flow-root}
+#app>:first-child,.ghost>:first-child{margin-top:0}
 .ghost{position:fixed;z-index:5;pointer-events:none}
 .dragging .fab,.dragging .ov{display:none}
 .badge{display:inline-block;min-width:20px;margin-inline-start:4px;padding:0 5px;border-radius:10px;background:#c62f3b;color:#fff;font-size:12px;line-height:20px}
@@ -326,6 +328,7 @@ function sheet(list){
   confirmBtn('این کار حذف شود؟','حذف',function(){st.tasks=st.tasks.filter(function(y){return y!==x})},r);
   if(last===null||z>=last){last=z;lastText=x.to||x.time}
  });
+ if(last!==null&&last<1440){var next=lastText;btn('⏭ فعالیت بعدی، از '+faHM(next),function(){addAt(next)},box,'main')}
  var other=list.filter(function(x){return !x.time});if(other.length){el('h4','بدون ساعت');taskRows(other)}
 }
 function byTime(a,b){return (a.done?1:0)-(b.done?1:0)||(a.time||'99').localeCompare(b.time||'99')}
@@ -374,8 +377,10 @@ function taskForm(){
   var o={title:v,time:tm?tm.value:'',to:te?te.value:'',imp:rem?true:imp.checked};
   if(x)Object.assign(x,o);else{o.id=newId();o.rem=rem;o.done=0;o.day=day0(Date.now()+(rem?0:pday*DAY));st.tasks.push(o)}
   if(rp&&rp.value){var it=x||st.tasks[st.tasks.length-1],q={id:'r'+newId(),title:it.title,time:it.time,to:it.to,imp:it.imp,rep:rp.value,from:it.day,made:{}};q.made[it.day]=1;it.rid=q.id;st.routines.push(q)}
-  save();closeForm('ثبت شد ✓')},null,'main');
- btn('انصراف',function(){closeForm()});
+  save();
+  if(!x&&!rem&&o.to&&mins(o.to,true)<1440){timeForm.slot=[o.to,''];render();$('msg').textContent='«'+v+'» ثبت شد ✓ حالا فعالیت بعدی';var q_=document.querySelector&&document.querySelector('#app input');if(q_)q_.focus();return}
+  closeForm('ثبت شد ✓')},null,'main');
+ btn(slot[0]?'تمام شد':'انصراف',function(){closeForm()});
 }
 document.addEventListener&&document.addEventListener('visibilitychange',function(){if(!document.hidden&&page!='form')render()});
 var tabBtns=[];
