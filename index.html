@@ -65,11 +65,15 @@ body{touch-action:pan-y;overflow-x:hidden}
 .days input,dialog .tick{width:22px;height:22px;margin:0;accent-color:var(--acc)}
 .item .what,.item>div{min-width:0}
 .item button.step{display:block;width:auto;height:auto;font-size:12px;padding:4px 8px;margin-top:4px}
+.goal{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}
+.goal button{margin:8px 0 0}.goal .row{margin-top:6px}.goal .row span{flex:1}
+.goal button.mini{flex:0 0 40px;width:40px;height:40px;padding:8px}.goal .row button.mini{margin-top:0}
+.prog{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 4px}.prog i{display:block;height:100%;background:#e9a820}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
 nav{z-index:10;position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;margin:0;padding:14px 2px;font-size:13px}
+nav button{border:0;border-radius:0;margin:0;padding:14px 1px;font-size:12px}
 nav .on{background:var(--acc);color:var(--on)}
 </style>
 </head>
@@ -210,6 +214,7 @@ function backupPage(){
   var d=JSON.parse(txt),ids={},n=0;st.items.forEach(function(x){ids[x.id]=1});
   d.items.forEach(function(x){if(!ids[x.id]&&Number.isFinite(x.amount)){st.items.push(x);n++}});
   (d.routines||[]).forEach(function(q){if(q.made&&!st.routines.some(function(y){return y.id===q.id}))st.routines.push(q)});
+  (d.goals||[]).forEach(function(g){if(g.title&&g.steps&&!st.goals.some(function(y){return y.id===g.id})){st.goals.push(g);n++}});
   (d.wishes||[]).forEach(function(w){if(w.title&&!st.wishes.some(function(y){return y.id===w.id})){st.wishes.push(w);n++}});
   (d.tasks||[]).forEach(function(x){if(x.title&&!st.tasks.some(function(y){return y.id===x.id})){st.tasks.push(x);n++}});
   (d.times||[]).forEach(function(x){if(Number.isFinite(x.min)&&!st.times.some(function(y){return y.id===x.id})){st.times.push(x);n++}});
@@ -427,14 +432,16 @@ function ask(title,value,ok,extra){
  btn('ذخیره',function(){var v=i.value.trim();if(!v){i.focus();return}ok(v,get&&get());save();d.close();render()},r,'main');
  btn('انصراف',function(){d.close()},r);d.onclose=function(){d.remove()};d.showModal();
 }
+function nextStep(title,mark){
+  ask('یک قدم کوچک برای «'+title+'»','',function(v,o){st.tasks.push({id:newId(),title:mark+v,time:'',to:'',imp:o.imp,done:0,day:day0(Date.now()+o.day*DAY)})},function(dl){
+   var sel=select([[0,'برنامه‌ی امروز'],[1,'برنامه‌ی فردا']],0,dl),l=el('label',null,'row',dl),m=el('input',null,'tick',l);m.type='checkbox';m.checked=true;el('span','مهمه (اگه انجام نشد بمونه)',null,l);
+   return function(){return{day:+sel.value,imp:m.checked}}})}
 function wishRows(list){list.forEach(function(w){
  var r=el('div',null,'row item'+(w.done?' done':''));
  var c=el('input',null,'tick',r);c.type='checkbox';c.checked=!!w.done;c.setAttribute('aria-label','برآورده شد');c.onchange=function(){w.done=c.checked?day0(Date.now()):0;save();render()};
  var d=el('div',w.title,null,r);if(w.done)el('small','برآورده شد: '+jdate(w.done),null,d);
- else btn('👣 قدم بعدی',function(){
-  ask('یک قدم کوچک برای «'+w.title+'»','',function(v,o){st.tasks.push({id:newId(),title:'🌟 '+v,time:'',to:'',imp:o.imp,done:0,day:day0(Date.now()+o.day*DAY)})},function(dl){
-   var sel=select([[0,'برنامه‌ی امروز'],[1,'برنامه‌ی فردا']],0,dl),l=el('label',null,'row',dl),m=el('input',null,'tick',l);m.type='checkbox';m.checked=true;el('span','مهمه (اگه انجام نشد بمونه)',null,l);
-   return function(){return{day:+sel.value,imp:m.checked}}})},d,'step');
+ else btn('👣 قدم بعدی',function(){nextStep(w.title,'🌟 ')},d,'step');
+ if(!w.done)btn('🎯 هدفش کن',function(){goalDialog(null,w.title,function(){st.wishes=st.wishes.filter(function(y){return y!==w})})},d,'step');
  ico(btn('',function(){ask('ویرایش آرزو',w.title,function(v){w.title=v})},r),'ویرایش','<path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/>');
  confirmBtn('این آرزو حذف شود؟','حذف',function(){st.wishes=st.wishes.filter(function(y){return y!==w})},r)})}
 function wishesPage(){
@@ -443,6 +450,63 @@ function wishesPage(){
  var open=st.wishes.filter(function(w){return !w.done}),done=st.wishes.filter(function(w){return w.done});
  if(!open.length)el('small','اولین آرزوت رو بنویس.');wishRows(open);
  if(done.length){el('h4','برآورده شده‌ها ('+sep(done.length)+')');wishRows(done)}
+}
+if(!st.goals)st.goals=[];
+function jp(ts){return parts(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts)))}
+function jts(y,m,d){
+ function doy(mm,dd){return (mm<=7?(mm-1)*31:186+(mm-7)*30)+dd}
+ var n=day0(Date.now()),p=jp(n),g=n+Math.round((y-p[0])*365.2422+doy(m,d)-doy(p[1],p[2]))*DAY,want=y*10000+m*100+d;
+ for(var i=-4;i<=4;i++){var q=jp(g+i*DAY);if(q[0]*10000+q[1]*100+q[2]==want)return g+i*DAY}
+ return g}
+function dec(s){var v=en(s).replace(/[٫\/]/g,'.').replace(/[^\d.]/g,'');return v===''?NaN:Number(v)}
+function ratio(g){
+ if(g.kind=='num')return g.target==g.start?0:Math.max(0,Math.min(1,(g.cur-g.start)/(g.target-g.start)));
+ return g.steps.length?g.steps.filter(function(s){return s.done}).length/g.steps.length:0}
+function goalDialog(g,title,after){
+ var d=el('dialog',null,null,document.body);el('p',g?'ویرایش هدف':'هدف طلایی جدید',null,d);
+ var t=el('input',null,null,d);t.placeholder='مثلاً خرید خانه';t.value=g?g.title:title||'';
+ el('small','مهلت',null,d);var p=jp(g?g.due:Date.now()+90*DAY),r=el('div',null,'row',d),ds=[],ys=[],ty=jp(Date.now())[0];
+ for(var i=1;i<=31;i++)ds.push([i,fa(i)]);for(var y=Math.min(ty,p[0]);y<=Math.max(ty+10,p[0]);y++)ys.push([y,fa(y)]);
+ var sd=select(ds,p[2],r),sm=select(M.map(function(m,i){return[i+1,m]}),p[1],r),sy=select(ys,p[0],r);
+ var kind=select([['steps','پیشرفت مرحله‌ای'],['num','پیشرفت عددی']],g?g.kind:'steps',d);
+ var box=el('div',null,null,d),a=el('input',null,null,box),b=el('input',null,null,box),u=el('input',null,null,box);
+ a.placeholder='مقدار شروع (مثلاً ۹۰)';b.placeholder='مقدار هدف (مثلاً ۸۰)';u.placeholder='واحد (مثلاً کیلو)';a.inputMode=b.inputMode='decimal';
+ if(g&&g.kind=='num'){a.value=g.start;b.value=g.target;u.value=g.unit}
+ function tg(){box.hidden=kind.value!='num'}kind.onchange=tg;tg();
+ var warn=el('p','','out',d),r2=el('div',null,'row',d);
+ btn('ذخیره',function(){
+  var v=t.value.trim();if(!v){warn.textContent='عنوان هدف را بنویس.';return}
+  var o={title:v,kind:kind.value,due:jts(+sy.value,+sm.value,+sd.value)};
+  if(o.kind=='num'){o.start=dec(a.value);o.target=dec(b.value);o.unit=u.value.trim();
+   if(isNaN(o.start)||isNaN(o.target)||o.start==o.target){warn.textContent='مقدار شروع و هدف را وارد کن (متفاوت).';return}
+   o.cur=g&&g.kind=='num'?g.cur:o.start}
+  if(g)Object.assign(g,o);else{o.id=newId();o.steps=[];o.done=0;st.goals.push(o)}
+  if(after)after();save();d.close();render()},r2,'main');
+ btn('انصراف',function(){d.close()},r2);d.onclose=function(){d.remove()};d.showModal();
+}
+function goalCard(g){
+ var c=el('div',null,'goal'+(g.done?' got':''));el('b',g.title,null,c);
+ var left=Math.round((day0(g.due)-day0(Date.now()))/DAY);
+ el('small',g.done?'رسیدی: '+jdate(g.done)+' 🏆':'مهلت: '+fa(jp(g.due)[2])+' '+mname(jp(g.due)[0]*100+jp(g.due)[1])+'، '+(left>0?sep(left)+' روز مونده':left==0?'امروز':sep(-left)+' روز گذشته'),null,c);
+ var rt=g.done?1:ratio(g),bar=el('div',null,'prog',c);el('i',null,null,bar).style.width=(rt*100)+'%';
+ el('small',sep(Math.round(rt*100))+'٪'+(g.kind=='num'?'، الان '+sep(g.cur)+' از '+sep(g.start)+' به '+sep(g.target)+' '+g.unit:''),null,c);
+ if(!g.done){
+  if(g.kind=='num')btn('📈 ثبت مقدار جدید',function(){ask('مقدار الان ('+g.unit+')','',function(v){var n=dec(v);if(!isNaN(n))g.cur=n})},c);
+  else{g.steps.forEach(function(s){var l=el('div',null,'row',c),k=el('input',null,'tick',l);k.type='checkbox';k.checked=s.done;k.onchange=function(){s.done=k.checked;save();render()};el('span',s.t,null,l);
+     confirmBtn('این مرحله حذف شود؟','حذف',function(){g.steps.splice(g.steps.indexOf(s),1)},l).classList.add('mini')});
+   btn('➕ مرحله',function(){ask('مرحله‌ی جدید','',function(v){g.steps.push({t:v,done:false})})},c)}
+  btn('👣 قدم بعدی',function(){nextStep(g.title,'🎯 ')},c);
+ }
+ var r=el('div',null,'row',c);
+ btn(g.done?'↩ هنوز نرسیدم':'🏆 رسیدم',function(){g.done=g.done?0:day0(Date.now());save();render()},r);
+ ico(btn('',function(){goalDialog(g)},r),'ویرایش','<path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/>').classList.add('mini');
+ confirmBtn('این هدف حذف شود؟','حذف',function(){st.goals=st.goals.filter(function(y){return y!==g})},r).classList.add('mini');
+}
+function goalsPage(){
+ el('h3','🎯 اهداف طلایی');btn('➕ هدف جدید',function(){goalDialog()},null,'main');
+ var open=st.goals.filter(function(g){return !g.done}).sort(function(a,b){return a.due-b.due}),got=st.goals.filter(function(g){return g.done});
+ if(!open.length)el('small','اولین هدف مهلت‌دارت رو بنویس.');open.forEach(goalCard);
+ if(got.length){el('h4','رسیده‌ها ('+sep(got.length)+')');got.forEach(goalCard)}
 }
 function planHome(){
  var day=day0(Date.now()+pday*DAY);fill(day);
@@ -489,7 +553,7 @@ function render(){
  if(!$('msg'))return;$('msg').textContent='';$('app').textContent='';keep=function(){};
  clearInterval(timeHome.t);
  topTabs();
- if(sec=='plan'&&page=='home')planHome();else if(page=='todo')todoPage();else if(page=='wishes')wishesPage();else if(page=='routines')routinesPage();else if(sec=='time'&&page=='home')timeHome();else if(sec=='time'&&page=='report')timeReport();
+ if(sec=='plan'&&page=='home')planHome();else if(page=='todo')todoPage();else if(page=='wishes')wishesPage();else if(page=='goals')goalsPage();else if(page=='routines')routinesPage();else if(sec=='time'&&page=='home')timeHome();else if(sec=='time'&&page=='report')timeReport();
  else if(page=='home'){var i=sum(st.items,'income'),o=sum(st.items,'expense');
   card('مانده',i-o);var r=el('div',null,'row');tap(card('دریافتی',i,'in',r),'income');tap(card('پرداختی',o,'out',r),'expense');
   var ov=el('div',null,'ov');ov.hidden=true;
@@ -503,7 +567,7 @@ function render(){
  else if(page=='form'){if(ftype=='task')taskForm();else if(ftype=='time')timeForm();else form(ftype);$('nav').style.display='none';return}
  else{btn(page=='income'?'➕ دریافتی جدید':'➕ پرداختی جدید',function(){openForm(page)},null,'main');el('h4',page=='income'?'دریافتی‌ها':'پرداختی‌ها');rows(st.items.filter(function(x){return x.type==page}))}
  $('nav').style.display='';$('nav').textContent='';
- var tabs=sec=='plan'?[['home','امروز'],['todo','کارهای مهم'],['wishes','آرزوها'],['settings','تنظیمات']]:null;
+ var tabs=sec=='plan'?[['home','امروز'],['todo','کارهای مهم'],['goals','اهداف'],['wishes','آرزوها'],['settings','تنظیمات']]:null;
  (tabs||[['home','خانه'],['expense','پرداختی'],['income','دریافتی'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')})).forEach(function(p){var nb=btn(p[1],function(){go(p[0])},$('nav'),page==p[0]?'on':'');if(p[0]=='todo')badge(nb)});
 }
 drag=null;busy=false;var app=$('app');
@@ -516,7 +580,7 @@ function begin(dir){
  var r=app.getBoundingClientRect(),g=app.cloneNode(true);g.id='';g.className='ghost';
  g.style.cssText='top:'+r.top+'px;left:'+r.left+'px;width:'+r.width+'px';document.body.appendChild(g);
  drag.g=g;drag.w=document.documentElement.clientWidth;drag.from={sec:sec,page:page,off:off,y:scrollY};drag.dir=dir;$('pill').style.transition='none';drag.on=true;
- document.body.classList.add('dragging');sec=SECS[SECS.indexOf(sec)+dir];off=0;pick=null;if(page=='expense'||page=='income'||page=='todo'||page=='wishes'||page=='cats'||page=='routines'||(sec=='plan'&&page=='report'))page='home';render();scrollTo(0,0);
+ document.body.classList.add('dragging');sec=SECS[SECS.indexOf(sec)+dir];off=0;pick=null;if(page=='expense'||page=='income'||page=='todo'||page=='wishes'||page=='goals'||page=='cats'||page=='routines'||(sec=='plan'&&page=='report'))page='home';render();scrollTo(0,0);
  g.style.top=r.top+'px'}
 function place(dx){setPill(SECS.indexOf(drag.from.sec)+dx/drag.w);drag.g.style.transform='translateX('+dx+'px)';app.style.transform='translateX('+(dx-drag.dir*drag.w)+'px)'}
 function move(e){if(!drag)return;var dx=e.touches[0].clientX-drag.x,dy=e.touches[0].clientY-drag.y;
