@@ -43,6 +43,10 @@ body{touch-action:pan-y;overflow-x:hidden}
 .badge{display:inline-block;min-width:20px;margin-inline-start:4px;padding:0 5px;border-radius:10px;background:#c62f3b;color:#fff;font-size:12px;line-height:20px}
 .row .tick{flex:0 0 24px;width:24px;height:24px;margin:0;accent-color:var(--acc)}
 .done>div{text-decoration:line-through;opacity:.55}
+#tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px}
+#tabs button{position:relative;flex:1;margin:0;border:0;background:none;transition:color .2s}
+#tabs button.on{color:var(--on)}
+#pill{position:absolute;top:4px;bottom:4px;right:4px;width:calc((100% - 8px)/3);border-radius:10px;background:var(--acc);transition:transform .22s ease-out}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -52,6 +56,7 @@ nav .on{background:var(--acc);color:var(--on)}
 </style>
 </head>
 <body>
+<div id="tabs"><i id="pill"></i></div>
 <div id="wrap"><main id="app"></main></div>
 <p id="msg" class="out" aria-live="polite"></p>
 <nav id="nav"></nav>
@@ -285,7 +290,7 @@ function timeReport(){
  if(pick){picked('دسته: '+pick.cat);l=l.filter(function(x){return x.cat==pick.cat})}
  el('h4','مجموع: '+dur(l.reduce(function(a,x){return a+x.min},0)));timeRows(l);
 }
-var SECS=['money','time','plan'],pday=0;
+var SECS=['money','time','plan'],pday=0,drag=null,busy=false;
 if(!st.tasks)st.tasks=[];
 function pending(){return st.tasks.filter(function(x){return x.imp&&!x.done&&x.day<=day0(Date.now())})}
 function badge(b){var n=pending().length;if(n)el('span',sep(n),'badge',b)}
@@ -323,10 +328,18 @@ function taskForm(){
  btn('انصراف',function(){closeForm()});
 }
 document.addEventListener&&document.addEventListener('visibilitychange',function(){if(!document.hidden&&page!='form')render()});
+var tabBtns=[];
+function setPill(pos){$('pill').style.transform='translateX('+(-pos*100)+'%)';tabBtns.forEach(function(b,i){b.className=i==Math.round(pos)?'on':''})}
+function topTabs(){
+ if(!tabBtns.length)[['money','💰 مالی'],['time','⏱ زمان'],['plan','📋 برنامه']].forEach(function(v){tabBtns.push(btn(v[1],function(){if(busy)return;sec=v[0];off=0;go('home')},$('tabs')))});
+ $('tabs').style.display=page=='form'?'none':'';
+ var p=tabBtns[2],old=p.querySelector&&p.querySelector('.badge');if(old)old.remove();badge(p);
+ if(!(drag&&drag.on)&&!busy)setPill(SECS.indexOf(sec));
+}
 function render(){
  if(!$('msg'))return;$('msg').textContent='';$('app').textContent='';keep=function(){};
  clearInterval(timeHome.t);
- if(page!='form'){var sw=el('div',null,'row');[['money','💰 مالی'],['time','⏱ زمان'],['plan','📋 برنامه']].forEach(function(v){var sb=btn(v[1],function(){sec=v[0];off=0;go('home')},sw,sec==v[0]?'main':'');if(v[0]=='plan')badge(sb)})}
+ topTabs();
  if(sec=='plan'&&page=='home')planHome();else if(page=='todo')todoPage();else if(sec=='time'&&page=='home')timeHome();else if(sec=='time'&&page=='report')timeReport();
  else if(page=='home'){var i=sum(st.items,'income'),o=sum(st.items,'expense');
   card('مانده',i-o);var r=el('div',null,'row');tap(card('دریافتی',i,'in',r),'income');tap(card('پرداختی',o,'out',r),'expense');
@@ -344,7 +357,7 @@ function render(){
  var tabs=sec=='plan'?[['home','امروز'],['todo','کارهای مهم'],['settings','تنظیمات']]:null;
  (tabs||[['home','خانه'],['expense','پرداختی'],['income','دریافتی'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')})).forEach(function(p){var nb=btn(p[1],function(){go(p[0])},$('nav'),page==p[0]?'on':'');if(p[0]=='todo')badge(nb)});
 }
-var drag=null,busy=false,app=$('app');
+drag=null;busy=false;var app=$('app');
 addEventListener('touchstart',function(e){if(drag&&drag.on)return;
  drag=null;if(busy||page=='form'||e.touches.length>1||(e.target.closest&&e.target.closest('input,select,dialog,.ov,nav')))return;
  drag={x:e.touches[0].clientX,y:e.touches[0].clientY,on:false,dx:0,t:Date.now()};
@@ -353,17 +366,17 @@ addEventListener('touchstart',function(e){if(drag&&drag.on)return;
 function begin(dir){
  var r=app.getBoundingClientRect(),g=app.cloneNode(true);g.id='';g.className='ghost';
  g.style.cssText='top:'+r.top+'px;left:'+r.left+'px;width:'+r.width+'px';document.body.appendChild(g);
- drag.g=g;drag.w=document.documentElement.clientWidth;drag.from={sec:sec,page:page,off:off,y:scrollY};drag.dir=dir;drag.on=true;
+ drag.g=g;drag.w=document.documentElement.clientWidth;drag.from={sec:sec,page:page,off:off,y:scrollY};drag.dir=dir;$('pill').style.transition='none';drag.on=true;
  document.body.classList.add('dragging');sec=SECS[SECS.indexOf(sec)+dir];off=0;pick=null;if(page=='expense'||page=='income'||page=='todo'||page=='cats'||(sec=='plan'&&page=='report'))page='home';render();scrollTo(0,0);
  g.style.top=r.top+'px'}
-function place(dx){drag.g.style.transform='translateX('+dx+'px)';app.style.transform='translateX('+(dx-drag.dir*drag.w)+'px)'}
+function place(dx){setPill(SECS.indexOf(drag.from.sec)+dx/drag.w);drag.g.style.transform='translateX('+dx+'px)';app.style.transform='translateX('+(dx-drag.dir*drag.w)+'px)'}
 function move(e){if(!drag)return;var dx=e.touches[0].clientX-drag.x,dy=e.touches[0].clientY-drag.y;
  if(!drag.on){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){drag=null;return}
   if(Math.abs(dx)<12||Math.abs(dx)<1.5*Math.abs(dy))return;var dir=dx>0?1:-1;if(!SECS[SECS.indexOf(sec)+dir]){drag=null;return}begin(dir)}
  drag.dx=drag.dir>0?Math.max(0,dx):Math.min(0,dx);place(drag.dx)}
 function finish(e){var d=drag;drag=null;if(!d||!d.on)return;busy=true;drag=d;
  var go_=e.type=='touchend'&&(Math.abs(d.dx)>d.w/3||(Math.abs(d.dx)>50&&Date.now()-d.t<250));
- app.style.transition=d.g.style.transition='transform .22s ease-out';place(go_?d.dir*d.w:0);drag=null;
+ app.style.transition=d.g.style.transition='transform .22s ease-out';$('pill').style.transition='';place(go_?d.dir*d.w:0);drag=null;
  setTimeout(function(){d.g.remove();app.style.transition=app.style.transform='';document.body.classList.remove('dragging');
   if(!go_){sec=d.from.sec;page=d.from.page;off=d.from.off;render();scrollTo(0,d.from.y)}busy=false},240)}
 
