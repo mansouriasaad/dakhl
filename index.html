@@ -60,6 +60,9 @@ body{touch-action:pan-y;overflow-x:hidden}
 .slot button.when{flex:0 0 52px;width:52px;height:auto;padding:2px;background:none;border:0;border-inline-end:3px solid var(--acc);border-radius:0}
 .slot .act{margin:0;padding:8px}
 .slot{gap:6px}
+.days{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:10px}
+.days label{display:flex;gap:6px;align-items:center;padding:4px 0}
+.days input,dialog .tick{width:22px;height:22px;margin:0;accent-color:var(--acc)}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -321,6 +324,30 @@ function addAt(from,to){timeForm.slot=[from||'',to||''];openForm('task')}
 var GRID=[0,450,780,840,900,960,1020,1080,1140,1200,1260,1320,1380,1440],drafts={},editing={};
 function clock_(m){m%=1440;return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}
 function span(x){var a=mins(x.time);return [a,x.to?mins(x.to,true):Math.min(a+60,1440)]}
+var WD=[[6,'شنبه'],[0,'یکشنبه'],[1,'دوشنبه'],[2,'سه‌شنبه'],[3,'چهارشنبه'],[4,'پنجشنبه'],[5,'جمعه']];
+function repDays(r){return Array.isArray(r)?r:r=='daily'?WD.map(function(w){return w[0]}):r=='work'?[6,0,1,2,3]:[]}
+function repLabel(r){var l=repDays(r);return l.length==7?'هر روز':WD.filter(function(w){return l.indexOf(w[0])>=0}).map(function(w){return w[1]}).join('، ')}
+function askAfter(x,done){
+ var q=st.routines.filter(function(y){return y.id===x.rid})[0],old=q?repDays(q.rep):[];
+ var d=el('dialog',null,null,document.body);el('p','«'+x.title+'» ثبت شد ✓',null,d);
+ var l=el('label',null,'row',d),imp=el('input',null,'tick',l);imp.type='checkbox';imp.checked=!!x.imp;el('span','مهمه (اگه انجام نشد بمونه)',null,l);
+ el('p','تکرار در روزهای:',null,d);var g=el('div',null,'days',d);
+ var boxes=WD.map(function(w){var lb=el('label',null,null,g),c=el('input',null,null,lb);c.type='checkbox';c.value=w[0];c.checked=old.indexOf(w[0])>=0;el('span',w[1],null,lb);return c});
+ btn('همه‌ی روزها',function(){var on=!boxes.every(function(c){return c.checked});boxes.forEach(function(c){c.checked=on})},d);
+ function apply(){
+  var days=boxes.filter(function(c){return c.checked}).map(function(c){return +c.value});
+  var changed=days.slice().sort().join()!=old.slice().sort().join()||!!x.imp!=imp.checked;x.imp=imp.checked;
+  if(changed){
+   if(q)st.tasks=st.tasks.filter(function(t){var drop=t.rid===q.id&&t.day>x.day&&!t.done;if(drop)delete q.made[t.day];return !drop});
+   if(days.length){if(!q){q={id:'r'+newId(),made:{}};st.routines.push(q);x.rid=q.id}
+    q.title=x.title;q.time=x.time;q.to=x.to;q.imp=x.imp;q.rep=days;if(!q.from||x.day<q.from)q.from=x.day;q.made[x.day]=1}
+   else if(q){st.routines=st.routines.filter(function(y){return y!==q});delete x.rid}
+  }
+  save()}
+ var closed=false;function finish(next){if(closed)return;closed=true;apply();d.close();d.remove();render();if(next)done()}
+ btn('⏭ فعالیت بعدی',function(){finish(true)},d,'main');
+ d.oncancel=function(e){e.preventDefault();finish(false)};d.showModal();
+}
 function sheet(list,day){
  var box=el('div',null,'sheet'),rows_=list.filter(function(x){return x.time}).map(function(x){var p=span(x);return {a:p[0],z:p[1],x:x}});
  var busy_=rows_.slice().sort(function(p,q){return p.a-q.a});
@@ -341,9 +368,9 @@ function slotRow(box,day,w,clash){
  else el('span',(x.imp?'❗ ':'')+x.title,null,mid);
  if(clash)el('small','⚠️ با بازه‌ی قبلی تداخل دارد','out',mid);
  function ok(){var v=inp.value.trim();if(!v){$('msg').textContent='نام فعالیت را بنویس.';inp.focus();return}
-  if(x)x.title=v;else st.tasks.push({id:newId(),title:v,time:clock_(w.a),to:clock_(w.z),imp:false,done:0,day:day});
+  var it=x;if(it)it.title=v;else{it={id:newId(),title:v,time:clock_(w.a),to:clock_(w.z),imp:false,done:0,day:day};st.tasks.push(it)}
   delete drafts[key];delete editing[key];save();render();
-  var n=[].filter.call(document.querySelectorAll('#app .act'),function(e){return !e.value&&+e.parentNode.parentNode.dataset.a>=w.z})[0];if(!filled&&n)n.focus()}
+  askAfter(it,function(){var n=[].filter.call(document.querySelectorAll('#app .act'),function(e){return !e.value&&+e.parentNode.parentNode.dataset.a>=w.z})[0];if(n){n.focus();n.scrollIntoView({block:'center'})}})}
  r.dataset&&(r.dataset.a=w.a);
  if(open)ico(btn('',ok,r,'main'),'ثبت','<path d="M5 12l5 5 9-10"/>');
  else ico(btn('',function(){editing[key]=1;render()},r),'ویرایش','<path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/>');
@@ -354,8 +381,7 @@ function timeDialog(day,w){
  var r=el('div',null,'row',d),l1=el('label','از',null,r),a=el('input',null,null,l1),l2=el('label','تا',null,r),z=el('input',null,null,l2);
  a.type=z.type='time';a.value=clock_(w.a);z.value=clock_(w.z);
  var imp=null,rp=null;
- if(x&&x.title){var l=el('label',null,'row',d);imp=el('input',null,'tick',l);imp.type='checkbox';imp.checked=!!x.imp;el('span','مهمه (اگه انجام نشد بمونه)',null,l);
-  if(!x.rid){el('small','تکرار',null,d);rp=select([['','فقط همین روز'],['daily',REP.daily],['work',REP.work]],'',d)}}
+ if(x&&x.title){var l=el('label',null,'row',d);imp=el('input',null,'tick',l);imp.type='checkbox';imp.checked=!!x.imp;el('span','مهمه (اگه انجام نشد بمونه)',null,l);}
  var warn=el('p','','out',d),sure='',r2=el('div',null,'row',d);
  btn('ذخیره',function(){
   if(!a.value||!z.value||mins(z.value,true)<=mins(a.value)){warn.textContent='ساعت پایان باید بعد از شروع باشد.';return}
@@ -378,7 +404,7 @@ var REP={daily:'هر روز',work:'شنبه تا چهارشنبه'};
 function fill(day){
  var wd=new Date(day).getDay(),added=false;if(day<day0(Date.now()))return;
  st.routines.forEach(function(q){
-  if(day<q.from||q.made[day]||(q.rep=='work'&&(wd==4||wd==5)))return;
+  if(day<q.from||q.made[day]||repDays(q.rep).indexOf(wd)<0)return;
   q.made[day]=1;added=true;
   st.tasks.push({id:q.id+'_'+day,rid:q.id,title:q.title,time:q.time,to:q.to,imp:q.imp,done:0,day:day})});
  if(added)save();
@@ -387,7 +413,7 @@ function routinesPage(){
  btn('بازگشت',function(){go('settings')});el('h3','برنامه‌های ثابت');
  if(!st.routines.length)el('small','موقع افزودن کار، گزینه‌ی تکرار را انتخاب کن.');
  st.routines.forEach(function(q){var r=el('div',null,'row item'),d=el('div',q.title,null,r);
-  el('small',REP[q.rep]+(q.time?'، '+faHM(q.time)+' تا '+faHM(q.to):''),null,d);
+  el('small',repLabel(q.rep)+(q.time?'، '+faHM(q.time)+' تا '+faHM(q.to):''),null,d);
   confirmBtn('تکرار «'+q.title+'» متوقف شود؟','حذف',function(){st.routines=st.routines.filter(function(y){return y!==q});
    st.tasks=st.tasks.filter(function(x){return x.rid!==q.id||x.done||x.day<=day0(Date.now())})},r)});
 }
