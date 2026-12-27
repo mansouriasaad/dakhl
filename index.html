@@ -69,6 +69,10 @@ body{touch-action:pan-y;overflow-x:hidden}
 .goal button{margin:8px 0 0}.goal .row{margin-top:6px}.goal .row span{flex:1}
 .goal button.mini{flex:0 0 40px;width:40px;height:40px;padding:8px}.goal .row button.mini{margin-top:0}
 .prog{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 4px}.prog i{display:block;height:100%;background:#e9a820}
+.num{flex:0 0 34px!important;width:34px!important;height:34px!important;border-radius:50%!important;padding:0!important;margin:0!important;background:#e9a820!important;color:#1c1c1c!important;border:0!important;font-weight:bold}
+.goal .row b{flex:1}.goal .arrow{flex:0 0 20px!important;text-align:center;transition:transform .3s}.goal.open .arrow{transform:rotate(180deg)}
+.goal .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}.goal.open .more{grid-template-rows:1fr}
+.goal .more>div{overflow:hidden;min-height:0}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -429,16 +433,30 @@ if(!st.wishes)st.wishes=[];
 function ask(title,value,ok,extra){
  var d=el('dialog',null,null,document.body);el('p',title,null,d);var i=el('input',null,null,d);i.value=value;
  var get=extra?extra(d):null,r=el('div',null,'row',d);
- btn('ذخیره',function(){var v=i.value.trim();if(!v){i.focus();return}ok(v,get&&get());save();d.close();render()},r,'main');
+ btn('ذخیره',function(){var v=i.value.trim();if(!v){i.focus();return}if(ok(v,get&&get())===false)return;save();d.close();render()},r,'main');
  btn('انصراف',function(){d.close()},r);d.onclose=function(){d.remove()};d.showModal();
 }
 function nextStep(title,mark){
   ask('یک قدم کوچک برای «'+title+'»','',function(v,o){st.tasks.push({id:newId(),title:mark+v,time:'',to:'',imp:o.imp,done:0,day:day0(Date.now()+o.day*DAY)})},function(dl){
    var sel=select([[0,'برنامه‌ی امروز'],[1,'برنامه‌ی فردا']],0,dl),l=el('label',null,'row',dl),m=el('input',null,'tick',l);m.type='checkbox';m.checked=true;el('span','مهمه (اگه انجام نشد بمونه)',null,l);
    return function(){return{day:+sel.value,imp:m.checked}}})}
+var openGoal=null;
+var IDEAS=['سفر به یک کشور جدید','سفر به دور ایران','یادگیری یک زبان خارجی','یادگیری یک ساز','نوشتن یک کتاب','دویدن در ماراتن','راه‌اندازی کسب‌وکار خودم','دیدن شفق قطبی','یادگیری شنا','صعود به دماوند','کاشتن یک درخت','کمک به تحصیل یک کودک','یک سفر خانوادگی خاطره‌انگیز','خرید خانه‌ی رویایی'];
+function numbers(list){var used={},max=0,changed=false;list.forEach(function(x){if(x.num>max)max=x.num});
+ list.forEach(function(x){if(!x.num||used[x.num]){x.num=++max;changed=true}used[x.num]=1});if(changed)save()}
+function numBtn(x,list,parent){
+ var b=btn(sep(x.num),function(e){e.stopPropagation();
+  ask('شماره‌ی «'+x.title+'»',String(x.num),function(v){var n=Number(num(v)),d=el('p','','out',document.querySelector('dialog'));
+   var other=list.filter(function(y){return y!==x&&y.num===n})[0];
+   var old=document.querySelectorAll('dialog p.out');for(var i=0;i<old.length-1;i++)old[i].remove();
+   if(!n){d.textContent='یک عدد بزرگ‌تر از صفر بنویس.';return false}
+   if(other){d.textContent='شماره‌ی '+sep(n)+' مال «'+other.title+'» است.';return false}
+   x.num=n})},parent,'num');
+ b.setAttribute('aria-label','تغییر شماره');return b}
+function byNum(a,b){return a.num-b.num}
 function wishRows(list){list.forEach(function(w){
  var r=el('div',null,'row item'+(w.done?' done':''));
- var c=el('input',null,'tick',r);c.type='checkbox';c.checked=!!w.done;c.setAttribute('aria-label','برآورده شد');c.onchange=function(){w.done=c.checked?day0(Date.now()):0;save();render()};
+ var c=el('input',null,'tick',r);c.type='checkbox';c.checked=!!w.done;r.insertBefore&&r.insertBefore(numBtn(w,st.wishes,r),c);c.setAttribute('aria-label','برآورده شد');c.onchange=function(){w.done=c.checked?day0(Date.now()):0;save();render()};
  var d=el('div',w.title,null,r);if(w.done)el('small','برآورده شد: '+jdate(w.done),null,d);
  else btn('👣 قدم بعدی',function(){nextStep(w.title,'🌟 ')},d,'step');
  if(!w.done)btn('🎯 هدفش کن',function(){goalDialog(null,w.title,function(){st.wishes=st.wishes.filter(function(y){return y!==w})})},d,'step');
@@ -446,7 +464,9 @@ function wishRows(list){list.forEach(function(w){
  confirmBtn('این آرزو حذف شود؟','حذف',function(){st.wishes=st.wishes.filter(function(y){return y!==w})},r)})}
 function wishesPage(){
  el('h3','🌟 آرزوها');
- btn('➕ آرزوی جدید',function(){ask('چه آرزویی داری؟','',function(v){st.wishes.push({id:newId(),title:v,done:0})})},null,'main');
+ btn('➕ آرزوی جدید',function(){ask('چه آرزویی داری؟','',function(v){st.wishes.push({id:newId(),title:v,done:0})},function(d){
+   var sel=select([['','💡 ایده بگیر…']].concat(IDEAS.map(function(t){return[t,t]})),'',d);sel.onchange=function(){if(sel.value)d.querySelector('input').value=sel.value}})},null,'main');
+ numbers(st.wishes);st.wishes.sort(byNum);
  var open=st.wishes.filter(function(w){return !w.done}),done=st.wishes.filter(function(w){return w.done});
  if(!open.length)el('small','اولین آرزوت رو بنویس.');wishRows(open);
  if(done.length){el('h4','برآورده شده‌ها ('+sep(done.length)+')');wishRows(done)}
@@ -485,26 +505,33 @@ function goalDialog(g,title,after){
  btn('انصراف',function(){d.close()},r2);d.onclose=function(){d.remove()};d.showModal();
 }
 function goalCard(g){
- var c=el('div',null,'goal'+(g.done?' got':''));el('b',g.title,null,c);
+ var c=el('div',null,'goal'+(openGoal===g.id?' open':''));var head=el('div',null,'row',c);numBtn(g,st.goals,head);
+ var tt=el('b',g.title,null,head);el('span','⌄','arrow',head);
+ c.setAttribute('aria-expanded',openGoal===g.id);
  var left=Math.round((day0(g.due)-day0(Date.now()))/DAY);
  el('small',g.done?'رسیدی: '+jdate(g.done)+' 🏆':'مهلت: '+fa(jp(g.due)[2])+' '+mname(jp(g.due)[0]*100+jp(g.due)[1])+'، '+(left>0?sep(left)+' روز مونده':left==0?'امروز':sep(-left)+' روز گذشته'),null,c);
  var rt=g.done?1:ratio(g),bar=el('div',null,'prog',c);el('i',null,null,bar).style.width=(rt*100)+'%';
  el('small',sep(Math.round(rt*100))+'٪'+(g.kind=='num'?'، الان '+sep(g.cur)+' از '+sep(g.start)+' به '+sep(g.target)+' '+g.unit:''),null,c);
+ var more=el('div',null,'more',c),body=el('div',null,null,more);
  if(!g.done){
-  if(g.kind=='num')btn('📈 ثبت مقدار جدید',function(){ask('مقدار الان ('+g.unit+')','',function(v){var n=dec(v);if(!isNaN(n))g.cur=n})},c);
-  else{g.steps.forEach(function(s){var l=el('div',null,'row',c),k=el('input',null,'tick',l);k.type='checkbox';k.checked=s.done;k.onchange=function(){s.done=k.checked;save();render()};el('span',s.t,null,l);
+  if(g.kind=='num')btn('📈 ثبت مقدار جدید',function(){ask('مقدار الان ('+g.unit+')','',function(v){var n=dec(v);if(!isNaN(n))g.cur=n})},body);
+  else{g.steps.forEach(function(s){var l=el('div',null,'row',body),k=el('input',null,'tick',l);k.type='checkbox';k.checked=s.done;k.onchange=function(){s.done=k.checked;save();render()};el('span',s.t,null,l);
      confirmBtn('این مرحله حذف شود؟','حذف',function(){g.steps.splice(g.steps.indexOf(s),1)},l).classList.add('mini')});
-   btn('➕ مرحله',function(){ask('مرحله‌ی جدید','',function(v){g.steps.push({t:v,done:false})})},c)}
-  btn('👣 قدم بعدی',function(){nextStep(g.title,'🎯 ')},c);
+   btn('➕ مرحله',function(){ask('مرحله‌ی جدید','',function(v){g.steps.push({t:v,done:false})})},body)}
+  btn('👣 قدم بعدی',function(){nextStep(g.title,'🎯 ')},body);
  }
- var r=el('div',null,'row',c);
+ var r=el('div',null,'row',body);
  btn(g.done?'↩ هنوز نرسیدم':'🏆 رسیدم',function(){g.done=g.done?0:day0(Date.now());save();render()},r);
  ico(btn('',function(){goalDialog(g)},r),'ویرایش','<path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/>').classList.add('mini');
  confirmBtn('این هدف حذف شود؟','حذف',function(){st.goals=st.goals.filter(function(y){return y!==g})},r).classList.add('mini');
+ more.inert=openGoal!==g.id;
+ c.onclick=function(e){if(more.contains(e.target))return;openGoal=openGoal===g.id?null:g.id;
+  [].forEach.call(document.querySelectorAll('#app .goal'),function(o){var on=o===c&&openGoal===g.id;o.classList.toggle('open',on);o.setAttribute('aria-expanded',on);o.querySelector('.more').inert=!on})};
 }
 function goalsPage(){
  el('h3','🎯 اهداف طلایی');btn('➕ هدف جدید',function(){goalDialog()},null,'main');
- var open=st.goals.filter(function(g){return !g.done}).sort(function(a,b){return a.due-b.due}),got=st.goals.filter(function(g){return g.done});
+ numbers(st.goals);st.goals.sort(byNum);
+ var open=st.goals.filter(function(g){return !g.done}),got=st.goals.filter(function(g){return g.done});
  if(!open.length)el('small','اولین هدف مهلت‌دارت رو بنویس.');open.forEach(goalCard);
  if(got.length){el('h4','رسیده‌ها ('+sep(got.length)+')');got.forEach(goalCard)}
 }
