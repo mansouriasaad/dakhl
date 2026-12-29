@@ -81,7 +81,10 @@ textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:
 .note{white-space:pre-wrap;max-height:4.8em;overflow:hidden}
 .row button.mini{flex:0 0 44px;width:44px;height:44px;padding:9px;margin:0 0 10px}
 .keys{direction:rtl}.keys button{font-family:inherit!important;padding:10px 2px}
-#tabs button.on{font-size:19px;font-weight:bold}#nav button.on{font-size:15px;font-weight:bold}
+#tabs button.on,#nav button.on{font-weight:bold}
+#tabs button,#nav button{white-space:nowrap;min-width:0}
+#nav button{flex:1 1 auto}
+@media(max-width:360px){#tabs button{font-size:13px;padding:10px 0}#nav button{font-size:10.5px}#nav .badge{min-width:16px;padding:0 3px;margin-inline-start:1px}}
 .badge.gold{background:#e9a820;color:#1c1c1c}.badge.violet{background:#7b4fd0}
 .toast{position:fixed;bottom:150px;left:16px;right:16px;margin:auto;max-width:340px;background:#222;color:#fff;border-radius:24px;padding:12px;text-align:center;z-index:50}
 .colors{display:flex;gap:8px;margin-bottom:10px}.colors button{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
