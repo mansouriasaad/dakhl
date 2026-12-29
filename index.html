@@ -288,7 +288,7 @@ function askStop(){
 }
 function timeHome(){
  clearInterval(timeHome.t);
- btn('📝 ثبت فعالیت',function(){openForm('time')},null,'main');
+ 
  stopwatch();
  var today_=st.times.filter(function(x){return day0(x.ts)==day0(Date.now())});
  el('h4','امروز: '+dur(today_.reduce(function(a,x){return a+x.min},0)));timeRows(today_);
@@ -498,13 +498,14 @@ function wishRows(list){list.forEach(function(w){
  
  confirmBtn('این آرزو حذف شود؟','حذف',function(){st.wishes=st.wishes.filter(function(y){return y!==w})},r).classList.add('mini');
  accordion(c,more,w.id)})}
+function addWish(){ask('چه آرزویی داری؟','',function(v){st.wishes.push({id:newId(),title:v,done:0})},function(d){
+   var sel=select([['','انتخاب از منو']].concat(IDEAS.map(function(t){return[t,t]})),'',d);sel.onchange=function(){if(sel.value)d.querySelector('input').value=sel.value}})}
 function wishesPage(){
+ halves();
  el('h3','🌟 آرزوها');
- btn('➕ آرزوی جدید',function(){ask('چه آرزویی داری؟','',function(v){st.wishes.push({id:newId(),title:v,done:0})},function(d){
-   var sel=select([['','انتخاب از منو']].concat(IDEAS.map(function(t){return[t,t]})),'',d);sel.onchange=function(){if(sel.value)d.querySelector('input').value=sel.value}})},null,'main');
  numbers(st.wishes);st.wishes.sort(byNum);
  var open=st.wishes.filter(function(w){return !w.done}),done=st.wishes.filter(function(w){return w.done});
- if(!open.length)el('small','اولین آرزوت رو بنویس.');wishRows(open);
+ if(!open.length)el('small','اولین آرزوت رو بنویس. (دکمه‌ی + پایین)');wishRows(open);
  if(done.length){el('h4','برآورده شده‌ها ('+sep(done.length)+')');wishRows(done)}
 }
 if(!st.goals)st.goals=[];
@@ -562,11 +563,16 @@ function goalCard(g){
  confirmBtn('این هدف حذف شود؟','حذف',function(){st.goals=st.goals.filter(function(y){return y!==g})},r).classList.add('mini');
  accordion(c,more,g.id);
 }
+function halves(){
+ var r=el('div',null,'row');
+ [['goals','🎯 اهداف',st.goals,'gold'],['wishes','🌟 آرزوها',st.wishes,'violet']].forEach(function(v){var b=btn(v[1],function(){go(v[0])},r,page==v[0]?'main':'');count(b,v[2],v[3])});
+}
 function goalsPage(){
- el('h3','🎯 اهداف طلایی');btn('➕ هدف جدید',function(){goalDialog()},null,'main');
+ halves();
+ el('h3','🎯 اهداف طلایی');
  numbers(st.goals);st.goals.sort(byNum);
  var open=st.goals.filter(function(g){return !g.done}),got=st.goals.filter(function(g){return g.done});
- if(!open.length)el('small','اولین هدف مهلت‌دارت رو بنویس.');open.forEach(goalCard);
+ if(!open.length)el('small','اولین هدف مهلت‌دارت رو بنویس. (دکمه‌ی + پایین)');open.forEach(goalCard);
  if(got.length){el('h4','رسیده‌ها ('+sep(got.length)+')');got.forEach(goalCard)}
 }
 function planHome(){
@@ -590,7 +596,7 @@ function toPlan(x){
  btn('انصراف',function(){d.close()},r2);d.onclose=function(){d.remove()};d.showModal();
 }
 function todoPage(){
- el('h3','کارهای مهم');btn('➕ کار مهم جدید',function(){timeForm.rem=true;openForm('task')},null,'main');
+ el('h3','کارهای مهم');
  var l=pending().sort(function(a,b){return a.day-b.day});if(!l.length)el('small','کار انجام‌نشده‌ای نداری 🎉');taskRows(l);
  var dn=st.tasks.filter(function(x){return x.imp&&x.done==day0(Date.now())});if(dn.length){el('h4','انجام‌شده‌های امروز');taskRows(dn)}
 }
@@ -639,15 +645,12 @@ function barSwipe(bar,step){
 }
 function dial(){
  var box=$('dial');box.textContent='';if(full())return;
- var here=null,first=function(){var b=$('app').querySelector('button.main');if(b)b.click()};
- if(page=='goals'||page=='wishes'||page=='notes')here=first;
- else if(page=='cats')here=function(){var i=$('app').querySelector('input');i.focus();i.scrollIntoView({block:'center'})};
- else if(page=='home'&&sec=='plan')here=function(){var i=[].filter.call($('app').querySelectorAll('.act'),function(e){return !e.value})[0];if(i){i.focus();i.scrollIntoView({block:'center'})}};
  var items=[['💰 پرداخت/دریافت',payMenu],
   ['⏱ ثبت فعالیت',function(){sec='time';go('home');openForm('time')}],
   ['❗ کار مهم',function(){sec='plan';go('todo');timeForm.rem=true;openForm('task')}],
-  ['🗒 یادداشت',function(){go('notes')}]];
- if(here)items.unshift(['➕ افزودن در همین صفحه',here]);
+  ['🗒 یادداشت',function(){go('notes');openNote()}]];
+ if(page=='goals')items.unshift(['🎯 هدف جدید',function(){goalDialog()}]);
+ if(page=='wishes')items.unshift(['🌟 آرزوی جدید',addWish]);
  var ov=el('div',null,'ov',box),menu=el('div',null,'menu',ov);ov.hidden=true;
  items.forEach(function(v,i){var b=btn(v[0],function(){toggle(false);v[1]()},menu);b.style.animationDelay=(items.length-1-i)*45+'ms';if(v[0].indexOf('❗')==0)badge(b)});
  var fab=btn('+',function(){toggle(ov.hidden)},box,'fab');
@@ -724,7 +727,7 @@ function noteEditor(){
  upd();
 }
 function notesPage(){
- el('h3','🗒 دفترچه یادداشت');btn('➕ یادداشت جدید',function(){openNote()},null,'main');
+ el('h3','🗒 دفترچه یادداشت');
  var q=el('input');q.placeholder='🔍 جستجو';q.value=noteQ;
  var f=select([['','همه‌ی برچسب‌ها']].concat(NTAG.map(function(x){return[x,x]})),noteTag),box=el('div');
  function list(){box.textContent='';
@@ -746,11 +749,11 @@ function render(){
   el('h4','آخرین موارد');rows(st.items.slice(-3));homeCharts()}
  else if(page=='report')report();else if(page=='settings')settings();else if(page=='cats')catsPage();else if(page=='backup')backupPage();
  else if(page=='form'){if(ftype=='task')taskForm();else if(ftype=='time')timeForm();else form(ftype);$('nav').style.display='none';return}
- else{btn(page=='income'?'➕ دریافتی جدید':'➕ پرداختی جدید',function(){openForm(page)},null,'main');el('h4',page=='income'?'دریافتی‌ها':'پرداختی‌ها');rows(st.items.filter(function(x){return x.type==page}))}
+ else{el('h4',page=='income'?'دریافتی‌ها':'پرداختی‌ها');rows(st.items.filter(function(x){return x.type==page}))}
  dial();track();
  $('nav').style.display='';$('nav').textContent='';
- var tabs=sec=='plan'?[['home','امروز'],['todo','کارهای مهم'],['goals','اهداف'],['wishes','آرزوها'],['settings','تنظیمات']]:null;
- (tabs||[['home','خانه'],['expense','پرداختی'],['income','دریافتی'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')})).forEach(function(p){var nb=btn(p[1],function(){go(p[0])},$('nav'),page==p[0]?'on':'');if(p[0]=='todo')badge(nb);if(p[0]=='goals')count(nb,st.goals,'gold');if(p[0]=='wishes')count(nb,st.wishes,'violet')});
+ var tabs=sec=='plan'?[['home','امروز'],['todo','کارهای مهم'],['goals','هدف و آرزو'],['settings','تنظیمات']]:null;
+ (tabs||[['home','خانه'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')})).forEach(function(p){var nb=btn(p[1],function(){go(p[0])},$('nav'),page==p[0]||(p[0]=='goals'&&page=='wishes')?'on':'');if(p[0]=='todo')badge(nb);if(p[0]=='goals')count(nb,st.goals,'gold')});
 }
 drag=null;busy=false;var app=$('app');
 addEventListener('touchstart',function(e){if(drag&&drag.on)return;
@@ -775,7 +778,6 @@ function finish(e){var d=drag;drag=null;if(!d||!d.on)return;busy=true;drag=d;
  setTimeout(function(){d.g.remove();app.style.transition=app.style.transform='';document.body.classList.remove('dragging');
   if(!go_){sec=d.from.sec;page=d.from.page;off=d.from.off;render();scrollTo(0,d.from.y)}busy=false;track()},240)}
 
-barSwipe($('nav'),function(dir){var b=[].slice.call($('nav').children),i=b.findIndex(function(x){return /\bon\b/.test(x.className)});var t=b[i<0?0:i+dir];if(t)t.click();return !!t});
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
