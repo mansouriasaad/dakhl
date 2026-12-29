@@ -48,7 +48,7 @@ body{touch-action:pan-y;overflow-x:hidden}
 #tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px}
 #tabs button{position:relative;flex:1;margin:0;border:0;background:none;transition:color .2s}
 #tabs button.on{color:var(--on)}
-#pill{position:absolute;top:4px;bottom:4px;right:4px;width:calc((100% - 8px)/3);border-radius:10px;background:var(--acc);transition:transform .22s ease-out}
+#pill{position:absolute;top:4px;bottom:4px;right:4px;width:calc((100% - 52px)/3);border-radius:10px;background:var(--acc);transition:transform .22s ease-out}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 10px;margin-top:8px}
 .slot{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .slot .when{flex:0 0 48px;text-align:center;border-inline-end:3px solid var(--acc);padding-inline-end:6px}
@@ -86,6 +86,8 @@ textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:
 .toast{position:fixed;bottom:150px;left:16px;right:16px;margin:auto;max-width:340px;background:#222;color:#fff;border-radius:24px;padding:12px;text-align:center;z-index:50}
 .colors{display:flex;gap:8px;margin-bottom:10px}.colors button{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
 .ncard{text-align:start;border-inline-start:6px solid var(--line);cursor:pointer;overflow-wrap:anywhere}.ncard strong{display:block}
+#tabs button#notebtn{flex:0 0 44px;width:44px;padding:8px 0;font-size:20px;border-inline-start:1px solid var(--line);border-radius:0}
+#tabs button#notebtn.here{background:var(--line);border-radius:10px}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -271,9 +273,15 @@ function stopwatch(){
  var k=el('div',null,'keys',w);
  var go_=btn('شروع',function(){
   if(!run)st.run={start:Date.now(),acc:0,since:Date.now()};else run.since=Date.now();save();render()},k);go_.disabled=!!(run&&run.since);
- var stop=btn('پایان',function(){run.acc=ms();run.since=null;run.hold=null;save();render()},k);stop.disabled=!run||!run.since;
- var sv=btn('ذخیره فعالیت',function(){if(run.since){run.acc=ms();run.since=null;save();render()}saveRun()},k);sv.disabled=!run;
- if(run&&!run.since)btn('لغو بدون ذخیره',function(){delete st.run;save();render()});
+ var stop=btn('پایان',function(){if(run.since){run.acc=ms();run.since=null;save();render()}askStop()},k);stop.disabled=!run;
+}
+function askStop(){
+ var d=el('dialog',null,null,document.body);el('p','با این زمان چه کنیم؟',null,d);
+ function pick_(fn){return function(){d.close();d.remove();fn()}}
+ btn('💾 ذخیره فعالیت',pick_(saveRun),d,'main');
+ btn('▶ ادامه',pick_(function(){if(st.run){st.run.since=Date.now();save();render()}}),d);
+ btn('🗑 حذف',pick_(function(){delete st.run;save();render()}),d,'out');
+ d.onclose=function(){d.remove()};d.showModal();
 }
 function timeHome(){
  clearInterval(timeHome.t);
@@ -607,6 +615,8 @@ var tabBtns=[];
 function setPill(pos){$('pill').style.transform='translateX('+(-pos*100)+'%)';tabBtns.forEach(function(b,i){b.className=i==Math.round(pos)?'on':''})}
 function topTabs(){
  if(!tabBtns.length)[['money','💰 مالی'],['time','⏱ زمان'],['plan','📋 برنامه']].forEach(function(v){tabBtns.push(btn(v[1],function(){if(busy)return;sec=v[0];off=0;go('home')},$('tabs')))});
+ var nbn=$('notebtn');if(!nbn){nbn=btn('🗒',function(){if(!busy&&page!='notes')go('notes')},$('tabs'));nbn.id='notebtn';nbn.setAttribute('aria-label','دفترچه یادداشت')}
+ nbn.className=page=='notes'?'here':'';
  $('tabs').style.display=full()?'none':'';
  var p=tabBtns[2],old=p.querySelector&&p.querySelector('.badge');if(old)old.remove();badge(p);
  if(!(drag&&drag.on)&&!busy)setPill(SECS.indexOf(sec));
