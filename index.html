@@ -284,20 +284,26 @@ function stopwatch(){
  function ms(){return run?run.acc+(run.since?Date.now()-run.since:0):0}
  function f(t){function p(n){return ('0'+n).slice(-2)}return [p(Math.floor(t/36e5)%100)+':'+p(Math.floor(t/6e4)%60)+':'+p(Math.floor(t/1e3)%60),p(Math.floor(t/10)%100)]}
  var w=el('div',null,'watch');el('div','STOPWATCH','brand',w);var lcd=el('div',null,'lcd',w);
- var tag=el('small',run?(run.since?'RUN':'STOP'):'READY',null,lcd),main=el('span',null,null,lcd),cs=el('span',null,null,lcd);
- function tick(){var v=f(run&&run.hold!=null?run.hold:ms());main.innerHTML=seg(v[0],44);cs.innerHTML=seg(v[1],24)}
- tick();if(run&&run.since)timeHome.t=setInterval(tick,70);
+ var tag=el('small',run?(run.since?'RUN':'STOP'):'READY',null,lcd),main=el('span',null,null,lcd);
+ function tick(){var v=f(run&&run.hold!=null?run.hold:ms());main.innerHTML=seg(v[0],44);}
+ tick();if(run&&run.since)timeHome.t=setInterval(tick,250);
  var k=el('div',null,'keys',w);
- var go_=btn('شروع',function(){
-  if(!run)st.run={start:Date.now(),acc:0,since:Date.now()};else run.since=Date.now();save();render()},k);go_.disabled=!!run;
- var paused=!!(run&&!run.since),pz=btn(paused?'ادامه':'مکث',function(){if(run.since){run.acc=ms();run.since=null}else run.since=Date.now();save();render()},k);pz.disabled=!run;
- var stop=btn('پایان',function(){if(run.since){run.acc=ms();run.since=null;save();render()}askStop()},k);stop.disabled=!run;
+ function key(label,path,fn){var b=btn('',fn,k);b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" style="display:block;margin:auto;width:24px;height:24px;fill:currentColor;stroke:none"><path d="'+path+'"/></svg>'}
+ function reset(){delete st.run;save();render()}
+ if(!run){btn('شروع',function(){st.run={start:Date.now(),acc:0,since:Date.now()};save();render()},k);return}
+ key('ریست','M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z',function(){
+  if(ms()<6e4){reset();return}
+  var d=el('dialog',null,null,document.body);el('p','زمان صفر شود؟',null,d);var r=el('div',null,'row',d);
+  btn('صفر شود',function(){d.close();reset()},r,'out');btn('انصراف',function(){d.close()},r);d.onclose=function(){d.remove()};d.showModal()});
+ key(run.since?'مکث':'ادامه',run.since?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z',function(){if(run.since){run.acc=ms();run.since=null}else run.since=Date.now();save();render()});
+ key('پایان','M6 6h12v12H6z',function(){if(run.since){run.acc=ms();run.since=null;save();render()}askStop()});
 }
 function askStop(){
  var d=el('dialog',null,null,document.body);el('p','با این زمان چه کنیم؟',null,d);
  function pick_(fn){return function(){d.close();d.remove();fn()}}
- btn('💾 ذخیره فعالیت',pick_(saveRun),d,'main');
- btn('🗑 حذف',pick_(function(){delete st.run;save();render()}),d,'out');
+ var r=el('div',null,'row',d);
+ btn('💾 ذخیره',pick_(saveRun),r,'main');
+ btn('🗑 حذف',pick_(function(){delete st.run;save();render()}),r,'out');
  d.onclose=function(){d.remove()};d.showModal();
 }
 function timeHome(){
