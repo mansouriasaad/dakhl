@@ -289,14 +289,14 @@ function stopwatch(){
  tick();if(run&&run.since)timeHome.t=setInterval(tick,70);
  var k=el('div',null,'keys',w);
  var go_=btn('شروع',function(){
-  if(!run)st.run={start:Date.now(),acc:0,since:Date.now()};else run.since=Date.now();save();render()},k);go_.disabled=!!(run&&run.since);
+  if(!run)st.run={start:Date.now(),acc:0,since:Date.now()};else run.since=Date.now();save();render()},k);go_.disabled=!!run;
+ var paused=!!(run&&!run.since),pz=btn(paused?'ادامه':'مکث',function(){if(run.since){run.acc=ms();run.since=null}else run.since=Date.now();save();render()},k);pz.disabled=!run;
  var stop=btn('پایان',function(){if(run.since){run.acc=ms();run.since=null;save();render()}askStop()},k);stop.disabled=!run;
 }
 function askStop(){
  var d=el('dialog',null,null,document.body);el('p','با این زمان چه کنیم؟',null,d);
  function pick_(fn){return function(){d.close();d.remove();fn()}}
  btn('💾 ذخیره فعالیت',pick_(saveRun),d,'main');
- btn('▶ ادامه',pick_(function(){if(st.run){st.run.since=Date.now();save();render()}}),d);
  btn('🗑 حذف',pick_(function(){delete st.run;save();render()}),d,'out');
  d.onclose=function(){d.remove()};d.showModal();
 }
