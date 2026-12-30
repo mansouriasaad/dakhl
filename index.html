@@ -82,7 +82,11 @@ input.num{text-align:center;font-size:14px}
 @keyframes popout{to{opacity:0;transform:translateY(24px) scale(.85)}}
 @keyframes fadeout{to{opacity:0}}
 #nav{touch-action:none}
-textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}.nbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;gap:6px;background:var(--bg);padding:6px 0}
+.nbar button{width:44px;margin:0;padding:8px 0}.nbar button.back{width:auto;padding:8px 14px;margin-inline-end:auto}.nbar button.on{background:var(--acc);color:var(--on)}
+textarea.sheet{width:100%;box-sizing:border-box;min-height:65vh;border:0;background:transparent;color:inherit;font:inherit;font-size:17px;line-height:2;padding:8px 2px;resize:none;overflow:hidden;outline:none}
+.nbar button svg{width:20px;height:20px;display:block;margin:auto}
+button.newnote{width:100%;text-align:start;padding:14px;opacity:.75}
 .note{white-space:pre-wrap;max-height:4.8em;overflow:hidden}
 .row button.mini{flex:0 0 44px;width:44px;height:44px;padding:9px;margin:0 0 10px}
 .keys{direction:rtl}.keys button{font-family:inherit!important;padding:10px 2px}
@@ -98,8 +102,9 @@ textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:
 .ncard{text-align:start;border-inline-start:6px solid var(--line);cursor:pointer;overflow-wrap:anywhere}.ncard strong{display:block}
 #tabs button#notebtn{flex:0 0 44px;width:44px;padding:8px 0;font-size:20px;border-inline-start:1px solid var(--line);border-radius:0}
 #tabs button#notebtn.here{background:var(--acc);color:var(--on);border-radius:10px}
+.pie:focus:not(:focus-visible){outline:none}
 .fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s ease,opacity .3s ease}.fold>div{overflow:hidden;min-height:0}.fold.open{grid-template-rows:1fr;opacity:1}
-.pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
+.pie{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
 nav{z-index:10;position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -222,8 +227,7 @@ function chart(title,data,f,onPick){f=f||sep;el('h4',title);if(!data.length){el(
   var fold=el('div',null,'fold'),box=el('div',null,null,fold);
   function show(){fold.classList.toggle('open',open);box.inert=!open;pie.setAttribute('aria-expanded',open);hint.textContent=open?'برای بستن، روی نمودار بزن':'برای دیدن اطلاعات، روی نمودار بزن'}
   pie.setAttribute('role','button');pie.tabIndex=0;pie.style.cursor='pointer';pie.onclick=function(){open=chartOpen[key]=!open;show()};show();
-  data.forEach(function(d){var r=el('div',null,'row item',box);if(onPick){r.setAttribute('role','button');r.tabIndex=0;r.style.cursor='pointer';r.onclick=function(){onPick(d[0])}}el('i',null,'dot',r).style.background=d[3];el('div',d[0],null,r);el('small',sep(Math.round(d[1]/total*100))+'٪',null,r);el('b',f(d[1]),null,r)});
-  if(sec=='money'&&page!='chart'){var tk=title.indexOf('مانده')==0?'sum':title.indexOf('دریافتی')==0?'income':'expense',m=page=='report'?month:today()[0]*100+today()[1];btn('مشاهده‌ی تراکنش‌ها',function(){chartSpec={t:tk,month:m};go('chart')},box)}}
+  data.forEach(function(d){var r=el('div',null,'row item',box);if(onPick){r.setAttribute('role','button');r.tabIndex=0;r.style.cursor='pointer';r.onclick=function(){onPick(d[0])}}el('i',null,'dot',r).style.background=d[3];el('div',d[0],null,r);el('small',sep(Math.round(d[1]/total*100))+'٪',null,r);el('b',f(d[1]),null,r)});}
 function settings(){
  el('h3','تنظیمات');
  if(sec!='plan')btn('🗂 دسته‌بندی‌ها',function(){go('cats')});else btn('🔁 برنامه‌های ثابت',function(){go('routines')});btn('💾 پشتیبان‌گیری',function(){go('backup')});
@@ -769,46 +773,45 @@ function chartPage(){
   rows(list.filter(function(x){return x.type==t&&(!c.cat||x.cat==c.cat)}))}
 }
 /* notebook */
-var NCOL=['','#e9a820','#e76f51','#2a9d8f','#457b9d','#9b5de5'],NTAG=['شخصی','کار','خرید','ایده','مهم'];
 function openNote(n){note=n||{id:newId(),title:'',text:'',tag:'',color:'',pin:false,ts:Date.now()};go('note')}
 function keepNote(){
  var has=(note.title||'').trim()||(note.text||'').trim(),i=st.notes.indexOf(note);
  if(has&&i<0)st.notes.push(note);if(!has&&i>=0)st.notes.splice(i,1);note.ts=Date.now();save();
 }
-function noteText(n){return (n.title?n.title+'\n':'')+n.text}
+/* one sheet of text: the first line is the title, everything saves while typing */
+function noteText(n){return (n.title?n.title+'\n':'')+(n.text||'')}
 function noteEditor(){
- var n=note,top=el('div',null,'row');
- btn('✓ ذخیره',function(){goBack()},top,'main');
- btn(n.pin?'📌 سنجاق شد':'📌 سنجاق',function(){n.pin=!n.pin;keepNote();render()},top);
- var t=el('input');t.placeholder='عنوان';t.value=n.title||'';t.oninput=function(){n.title=t.value;keepNote()};
- var tg=select([['','بدون برچسب']].concat(NTAG.map(function(x){return[x,x]})),n.tag||'');tg.onchange=function(){n.tag=tg.value;keepNote()};
- var cr=el('div',null,'colors');NCOL.forEach(function(c,i){var b=btn(n.color==c||(!n.color&&!c)?'✓':'',function(){n.color=c;keepNote();render()},cr);b.style.background=c||'var(--card)';b.setAttribute('aria-label','رنگ '+sep(i+1))});
- var tools=el('div',null,'row'),a=el('textarea'),count=el('small');a.rows=14;a.value=n.text;a.placeholder='بنویس…';
- function upd(){n.text=a.value;keepNote();var w=a.value.trim()?a.value.trim().split(/\s+/).length:0;count.textContent=sep(w)+' کلمه، '+sep(a.value.length)+' حرف'}
- function insert(x){var s=a.selectionStart;a.value=a.value.slice(0,s)+x+a.value.slice(a.selectionEnd);a.focus();a.selectionStart=a.selectionEnd=s+x.length;upd()}
- function line(){return a.value.lastIndexOf('\n',a.selectionStart-1)+1}
- btn('☐ چک‌لیست',function(){var s=a.selectionStart,l=line();insert((s>l?'\n':'')+'☐ ')},tools);
- btn('☑ تیک',function(){var l=line(),ch=a.value[l],s=a.selectionStart;if(ch!='☐'&&ch!='☑')return;a.value=a.value.slice(0,l)+(ch=='☐'?'☑':'☐')+a.value.slice(l+1);a.focus();a.selectionStart=a.selectionEnd=s;upd()},tools);
- btn('• فهرست',function(){var s=a.selectionStart,l=line();insert((s>l?'\n':'')+'• ')},tools);
- btn('📅 تاریخ',function(){insert(jdate(Date.now()))},tools);
- a.oninput=upd;a.onkeydown=function(e){if(e.key!='Enter')return;var l=line(),m=a.value.slice(l,a.selectionStart).match(/^(☐ |☑ |• )/);if(m){e.preventDefault();insert('\n'+(m[1]=='• '?'• ':'☐ '))}};
- var act=el('div',null,'row');
- btn('📋 کپی',function(){if(navigator.clipboard)navigator.clipboard.writeText(noteText(n)).then(function(){$('msg').textContent='کپی شد ✓'})},act);
- if(navigator.share)btn('📤 ارسال',function(){navigator.share({text:noteText(n)}).catch(function(){})},act);
- confirmBtn('این یادداشت حذف شود؟','حذف',function(){st.notes=st.notes.filter(function(y){return y!==n});note={title:'',text:''};go('notes')},act).classList.add('mini');
- upd();
+ var n=note,bar=el('div',null,'nbar');
+ btn('→ برگشت',function(){goBack()},bar,'back');
+ var chk=btn('☑',function(){check()},bar);chk.setAttribute('aria-label','چک‌لیست');
+ var pin=btn('📌',function(){n.pin=!n.pin;pin.classList.toggle('on',n.pin);keepNote();toast(n.pin?'سنجاق شد':'سنجاق برداشته شد')},bar,n.pin?'on':'');pin.setAttribute('aria-label','سنجاق');
+ var sh=btn('📤',function(){if(navigator.share)navigator.share({text:noteText(n)}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(noteText(n)).then(function(){toast('کپی شد ✓')})},bar);sh.setAttribute('aria-label','ارسال');
+ confirmBtn('این یادداشت حذف شود؟','حذف',function(){st.notes=st.notes.filter(function(y){return y!==n});note={title:'',text:''};save();go('notes')},bar);
+ var a=el('textarea',null,'sheet');a.value=noteText(n);a.placeholder='بنویس… خط اول عنوان می‌شه';
+ function grow(){var y=scrollY;a.style.height='auto';a.style.height=a.scrollHeight+'px';scrollTo(0,y)}
+ function upd(){n.title='';n.text=a.value;keepNote();grow()}
+ function start(){return a.value.lastIndexOf('\n',a.selectionStart-1)+1}
+ function put(from,to,txt,caret){a.value=a.value.slice(0,from)+txt+a.value.slice(to);a.selectionStart=a.selectionEnd=caret;upd()}
+ function check(){var l=start(),c=a.value[l],p=a.selectionStart;a.focus();
+  if(c=='☐'||c=='☑')put(l,l+1,c=='☐'?'☑':'☐',p);else put(l,l,'☐ ',p+2)}
+ a.oninput=upd;
+ a.onkeydown=function(e){if(e.key!='Enter')return;var l=start(),p=a.selectionStart,m=a.value.slice(l,p).match(/^(☐ |☑ |• )/);if(!m)return;e.preventDefault();
+  if(a.value.slice(l,p)==m[1])put(l,p,'',l);else{var t='\n'+(m[1]=='• '?'• ':'☐ ');put(p,a.selectionEnd,t,p+t.length)}};
+ /* tapping a box ticks it */
+ a.onclick=function(){var p=a.selectionStart,l=start(),c=a.value[l];if(p==a.selectionEnd&&p-l<=1&&(c=='☐'||c=='☑'))put(l,l+1,c=='☐'?'☑':'☐',p)};
+ grow();if(!a.value)a.focus();
 }
 function notesPage(){
- el('h3','🗒 دفترچه یادداشت');
- var q=el('input');q.placeholder='🔍 جستجو';q.value=noteQ;
- var f=select([['','همه‌ی برچسب‌ها']].concat(NTAG.map(function(x){return[x,x]})),noteTag),box=el('div');
+ btn('✏️ یادداشت جدید…',function(){openNote()},$('app'),'newnote');
+ var q=null;if(st.notes.length>5||noteQ){q=el('input');q.placeholder='🔍 جستجو';q.value=noteQ}
+ var box=el('div');
  function list(){box.textContent='';
-  var l=st.notes.filter(function(n){return(!noteTag||n.tag==noteTag)&&noteText(n).toLowerCase().indexOf(noteQ.trim().toLowerCase())>=0}).sort(function(a,b){return(b.pin?1:0)-(a.pin?1:0)||b.ts-a.ts});
-  if(!l.length)el('small','یادداشتی پیدا نشد.',null,box);
-  l.forEach(function(n){var c=el('div',null,'card ncard',box);c.style.borderInlineStartColor=n.color||'var(--line)';
-   el('strong',(n.pin?'📌 ':'')+(n.title||n.text.split('\n')[0]),null,c);if(n.title&&n.text)el('div',n.text,'note',c);
-   el('small',jdate(n.ts)+(n.tag?'، '+n.tag:''),null,c);c.onclick=function(){openNote(n)}})}
- q.oninput=function(){noteQ=q.value;list()};f.onchange=function(){noteTag=f.value;list()};list();
+  var l=st.notes.filter(function(n){return noteText(n).toLowerCase().indexOf(noteQ.trim().toLowerCase())>=0}).sort(function(a,b){return(b.pin?1:0)-(a.pin?1:0)||b.ts-a.ts});
+  if(!l.length)el('small',noteQ?'یادداشتی پیدا نشد.':'هنوز یادداشتی نداری.',null,box);
+  l.forEach(function(n){var lines=noteText(n).split('\n').filter(function(x){return x.trim()}),c=el('div',null,'card ncard',box);if(n.color)c.style.borderInlineStartColor=n.color;
+   el('strong',(n.pin?'📌 ':'')+(lines[0]||''),null,c);if(lines.length>1)el('div',lines.slice(1).join('\n'),'note',c);
+   el('small',jdate(n.ts),null,c);tapRow(c,function(){openNote(n)},'باز کردن')})}
+ if(q)q.oninput=function(){noteQ=q.value;list()};list();
 }
 function tapRow(r,fn,label){r.setAttribute('role','button');r.tabIndex=0;r.title=label||'ویرایش';r.style.cursor='pointer';r.addEventListener('click',function(e){if(!e.target.closest('button,input,label,dialog'))fn()})}
 function render(){
