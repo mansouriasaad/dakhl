@@ -98,6 +98,7 @@ textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:
 .ncard{text-align:start;border-inline-start:6px solid var(--line);cursor:pointer;overflow-wrap:anywhere}.ncard strong{display:block}
 #tabs button#notebtn{flex:0 0 44px;width:44px;padding:8px 0;font-size:20px;border-inline-start:1px solid var(--line);border-radius:0}
 #tabs button#notebtn.here{background:var(--acc);color:var(--on);border-radius:10px}
+.fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s ease,opacity .3s ease}.fold>div{overflow:hidden;min-height:0}.fold.open{grid-template-rows:1fr;opacity:1}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -209,13 +210,20 @@ function report(){
  if(pick){picked('دسته: '+pick.cat);rows(list.filter(function(x){return x.type==pick.type&&x.cat==pick.cat}))}
  else{el('h4','موارد');rows(list.filter(function(x){return flt=='all'||x.type==flt}))}
 }
+var chartOpen={};
 function chart(title,data,f,onPick){f=f||sep;el('h4',title);if(!data.length){el('small','موردی نیست.');return}
   var col=['#2a9d8f','#e76f51','#e9a820','#457b9d','#9b5de5','#d6457a','#6a994e','#8d6e63','#00a6d6','#7f8c8d'];
   var total=data.reduce(function(t,d){return t+d[1]},0),at=0;
   var seg=data.map(function(d,n){d[3]=d[2]=='in'?'#2a9d8f':d[2]=='out'?'#e76f51':col[n%col.length];var from=at;at+=d[1]/total*360;return d[3]+' '+from+'deg '+at+'deg'});
   var pie=el('div',null,'pie');pie.style.background='conic-gradient('+seg.join(',')+')';el('span',f(total),null,pie);
-  if(sec=='money'&&page!='chart'){pie.setAttribute('role','button');pie.tabIndex=0;pie.style.cursor='pointer';var tk=title.indexOf('مانده')==0?'sum':title.indexOf('دریافتی')==0?'income':'expense',m=page=='report'?month:today()[0]*100+today()[1];pie.onclick=function(){chartSpec={t:tk,month:m};go('chart')};el('small','برای جزئیات، روی نمودار بزن',null).style.textAlign='center';return}
-  data.forEach(function(d){var r=el('div',null,'row item');if(onPick){r.setAttribute('role','button');r.tabIndex=0;r.style.cursor='pointer';r.onclick=function(){onPick(d[0])}}el('i',null,'dot',r).style.background=d[3];el('div',d[0],null,r);el('small',sep(Math.round(d[1]/total*100))+'٪',null,r);el('b',f(d[1]),null,r)})}
+  /* tap the pie to open or close its details; the choice survives re-renders */
+  var key=sec+'|'+page+'|'+title,open=key in chartOpen?chartOpen[key]:page=='chart';
+  var hint=el('small',null,null);hint.style.cssText='display:block;text-align:center';
+  var fold=el('div',null,'fold'),box=el('div',null,null,fold);
+  function show(){fold.classList.toggle('open',open);box.inert=!open;pie.setAttribute('aria-expanded',open);hint.textContent=open?'برای بستن، روی نمودار بزن':'برای دیدن اطلاعات، روی نمودار بزن'}
+  pie.setAttribute('role','button');pie.tabIndex=0;pie.style.cursor='pointer';pie.onclick=function(){open=chartOpen[key]=!open;show()};show();
+  data.forEach(function(d){var r=el('div',null,'row item',box);if(onPick){r.setAttribute('role','button');r.tabIndex=0;r.style.cursor='pointer';r.onclick=function(){onPick(d[0])}}el('i',null,'dot',r).style.background=d[3];el('div',d[0],null,r);el('small',sep(Math.round(d[1]/total*100))+'٪',null,r);el('b',f(d[1]),null,r)});
+  if(sec=='money'&&page!='chart'){var tk=title.indexOf('مانده')==0?'sum':title.indexOf('دریافتی')==0?'income':'expense',m=page=='report'?month:today()[0]*100+today()[1];btn('مشاهده‌ی تراکنش‌ها',function(){chartSpec={t:tk,month:m};go('chart')},box)}}
 function settings(){
  el('h3','تنظیمات');
  if(sec!='plan')btn('🗂 دسته‌بندی‌ها',function(){go('cats')});else btn('🔁 برنامه‌های ثابت',function(){go('routines')});btn('💾 پشتیبان‌گیری',function(){go('backup')});
