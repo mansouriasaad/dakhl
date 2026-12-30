@@ -75,7 +75,7 @@ body{touch-action:pan-y;overflow-x:hidden}
 .goal .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}.goal.open .more{grid-template-rows:1fr}
 .goal .more>div{overflow:hidden;min-height:0}
 input.num{text-align:center;font-size:14px}
-.menu button{position:absolute;width:max-content;margin:0;white-space:nowrap;border-radius:24px;box-shadow:0 4px 10px rgba(0,0,0,.25);animation:pop .22s ease-out both}
+.menu button{position:absolute;width:min(150px,calc(50vw - 44px));margin:0;padding-left:2px;padding-right:2px;font-size:min(16px,3.7vw);white-space:nowrap;border-radius:24px;box-shadow:0 4px 10px rgba(0,0,0,.25);animation:pop .22s ease-out both}
 @keyframes pop{from{opacity:0;transform:translateY(24px) scale(.85)}to{opacity:1;transform:none}}
 #nav{touch-action:none}
 textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
@@ -86,7 +86,8 @@ textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:
 #tabs button,#nav button{white-space:nowrap;min-width:0}
 #nav button{flex:1 1 auto}
 @media(max-width:360px){#tabs button{font-size:13px;padding:10px 0}#nav button{font-size:10.5px}#nav .badge{min-width:16px;padding:0 3px;margin-inline-start:1px}}
-#nav button.two{padding-top:5px;padding-bottom:3px;line-height:1.4}#nav .two .badge{font-size:11px;line-height:16px;min-width:16px;margin:0 2px}
+#nav button.two{padding-top:5px;padding-bottom:3px;line-height:1.4}#nav .cw{display:inline-flex;flex-direction:column;align-items:center;vertical-align:top;margin:0 1px}
+#nav .two .badge{font-size:11px;line-height:16px;min-width:16px;margin:0 2px}
 .badge.gold{background:#e9a820;color:#1c1c1c}.badge.violet{background:#7b4fd0}
 .toast{position:fixed;bottom:max(150px,calc(var(--kb,0px) + 16px));left:16px;right:16px;margin:auto;max-width:340px;background:#222;color:#fff;border-radius:24px;padding:12px;text-align:center;z-index:50}
 .colors{display:flex;gap:8px;margin-bottom:10px}.colors button{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
@@ -699,12 +700,12 @@ function barSwipe(bar,step){
 function dial(){
  var box=$('dial');box.textContent='';if(full())return;
  /* [label, action, css position relative to the plus button centre] */
- var items=[['💰 پرداخت/دریافت',payMenu,'left:5px;bottom:52px'],
-  ['⏱️ ثبت فعالیت',function(){sec='time';go('home');openForm('time')},'right:5px;bottom:52px'],
-  ['❗ کار مهم',function(){sec='plan';go('todo');timeForm.rem=true;openForm('task')},'left:40px;bottom:-22px'],
-  ['🗒️ یادداشت',function(){go('notes');openNote()},'right:40px;bottom:-22px']];
- if(page=='goals')items.push(['🎯 هدف جدید',function(){goalDialog()},'left:-70px;width:140px;bottom:112px']);
- if(page=='wishes')items.push(['🌟 آرزوی جدید',addWish,'left:-70px;width:140px;bottom:112px']);
+ var items=[['💰 پرداخت/دریافت',payMenu,'left:38px;bottom:-22px'],
+  ['⏱️ ثبت فعالیت',function(){sec='time';go('home');openForm('time')},'left:38px;bottom:34px'],
+  ['❗ کار مهم',function(){sec='plan';go('todo');timeForm.rem=true;openForm('task')},'right:38px;bottom:34px'],
+  ['🗒️ یادداشت',function(){go('notes');openNote()},'right:38px;bottom:-22px']];
+ if(page=='goals')items.push(['🎯 هدف جدید',function(){goalDialog()},'left:calc(min(150px,50vw - 44px) / -2);bottom:90px']);
+ if(page=='wishes')items.push(['🌟 آرزوی جدید',addWish,'left:calc(min(150px,50vw - 44px) / -2);bottom:90px']);
  var ov=el('div',null,'ov',box),menu=el('div',null,'menu',ov);ov.hidden=true;
  items.forEach(function(v,i){var b=btn(v[0],function(){toggle(false);v[1]()},menu);b.style.cssText=v[2]+';animation-delay:'+i*35+'ms';if(v[0].indexOf('❗')==0)badge(b)});
  var fab=btn('+',function(){toggle(ov.hidden)},box,'fab');
@@ -809,7 +810,7 @@ function render(){
  dial();track();
  $('nav').style.display='';$('nav').textContent='';
  var tabs=sec=='plan'?[['home','امروز'],['todo','کارهای مهم'],['goals','اهداف و آرزوها'],['settings','تنظیمات']]:null;
- (tabs||[['home','خانه'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')})).forEach(function(p){var nb=btn(p[1],function(){go(p[0])},$('nav'),page==p[0]||(p[0]=='goals'&&page=='wishes')?'on':'');if(p[0]=='todo')badge(nb);if(p[0]=='goals'){nb.classList.add('two');el('br',null,null,nb);count(nb,st.goals,'gold');count(nb,st.wishes,'violet')}});
+ (tabs||[['home','خانه'],['report','گزارش'],['settings','تنظیمات']].filter(function(p){return sec=='money'||(p[0]!='expense'&&p[0]!='income')})).forEach(function(p){var nb=btn(p[1],function(){go(p[0])},$('nav'),page==p[0]||(p[0]=='goals'&&page=='wishes')?'on':'');if(p[0]=='todo')badge(nb);if(p[0]=='goals'){nb.classList.add('two');nb.textContent='';var cw=function(t,l,c){var col=el('span',null,'cw',nb);el('span',t,null,col);if(l)count(col,l,c)};cw('اهداف',st.goals,'gold');cw('و');cw('آرزوها',st.wishes,'violet')}});
 }
 drag=null;busy=false;var app=$('app');
 addEventListener('touchstart',function(e){if(drag&&drag.on)return;
