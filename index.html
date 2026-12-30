@@ -77,6 +77,10 @@ body{touch-action:pan-y;overflow-x:hidden}
 input.num{text-align:center;font-size:14px}
 .menu button{position:absolute;width:min(150px,calc(50vw - 44px));margin:0;padding-left:2px;padding-right:2px;font-size:min(16px,3.7vw);white-space:nowrap;border-radius:24px;box-shadow:0 4px 10px rgba(0,0,0,.25);animation:pop .22s ease-out both}
 @keyframes pop{from{opacity:0;transform:translateY(24px) scale(.85)}to{opacity:1;transform:none}}
+.ov.closing{pointer-events:none;animation:fadeout .26s ease-in both}
+.ov.closing .menu button{animation:popout .2s ease-in both!important;animation-delay:0s!important}
+@keyframes popout{to{opacity:0;transform:translateY(24px) scale(.85)}}
+@keyframes fadeout{to{opacity:0}}
 #nav{touch-action:none}
 textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
 .note{white-space:pre-wrap;max-height:4.8em;overflow:hidden}
@@ -93,7 +97,7 @@ textarea{font:inherit;width:100%;color:var(--ink);background:var(--card);border:
 .colors{display:flex;gap:8px;margin-bottom:10px}.colors button{width:36px;height:36px;border-radius:50%;padding:0;margin:0}
 .ncard{text-align:start;border-inline-start:6px solid var(--line);cursor:pointer;overflow-wrap:anywhere}.ncard strong{display:block}
 #tabs button#notebtn{flex:0 0 44px;width:44px;padding:8px 0;font-size:20px;border-inline-start:1px solid var(--line);border-radius:0}
-#tabs button#notebtn.here{background:var(--line);border-radius:10px}
+#tabs button#notebtn.here{background:var(--acc);color:var(--on);border-radius:10px}
 .pie{width:200px;height:200px;border-radius:50%;margin:10px auto 14px;display:grid;place-items:center}
 .pie span{width:128px;height:128px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:bold}
 .row .dot{flex:0 0 14px;height:14px;border-radius:50%}
@@ -701,15 +705,20 @@ function dial(){
  var box=$('dial');box.textContent='';if(full())return;
  /* [label, action, css position relative to the plus button centre] */
  var items=[['💰 پرداخت/دریافت',payMenu,'left:38px;bottom:-22px'],
-  ['⏱️ ثبت فعالیت',function(){sec='time';go('home');openForm('time')},'left:38px;bottom:34px'],
-  ['❗ کار مهم',function(){sec='plan';go('todo');timeForm.rem=true;openForm('task')},'right:38px;bottom:34px'],
+  ['⏱️ ثبت فعالیت',function(){sec='time';go('home');openForm('time')},'left:9px;bottom:34px'],
+  ['❗ کار مهم',function(){sec='plan';go('todo');timeForm.rem=true;openForm('task')},'right:9px;bottom:34px'],
   ['🗒️ یادداشت',function(){go('notes');openNote()},'right:38px;bottom:-22px']];
  if(page=='goals')items.push(['🎯 هدف جدید',function(){goalDialog()},'left:calc(min(150px,50vw - 44px) / -2);bottom:90px']);
  if(page=='wishes')items.push(['🌟 آرزوی جدید',addWish,'left:calc(min(150px,50vw - 44px) / -2);bottom:90px']);
  var ov=el('div',null,'ov',box),menu=el('div',null,'menu',ov);ov.hidden=true;
  items.forEach(function(v,i){var b=btn(v[0],function(){toggle(false);v[1]()},menu);b.style.cssText=v[2]+';animation-delay:'+i*35+'ms';if(v[0].indexOf('❗')==0)badge(b)});
- var fab=btn('+',function(){toggle(ov.hidden)},box,'fab');
- function toggle(open){ov.hidden=!open;fab.classList.toggle('open',open);fab.setAttribute('aria-expanded',open);fab.setAttribute('aria-label',open?'بستن':'ثبت سریع')}
+ var fab=btn('+',function(){toggle(!fab.classList.contains('open'))},box,'fab');
+ var closing;
+ function toggle(open){
+  clearTimeout(closing);
+  if(open){ov.classList.remove('closing');ov.hidden=false}
+  else if(!ov.hidden){ov.classList.add('closing');closing=setTimeout(function(){ov.hidden=true;ov.classList.remove('closing')},260)}
+fab.classList.toggle('open',open);fab.setAttribute('aria-expanded',open);fab.setAttribute('aria-label',open?'بستن':'ثبت سریع')}
  ov.onclick=function(e){if(e.target===ov)toggle(false)};toggle(false);
 }
 /* back button */
